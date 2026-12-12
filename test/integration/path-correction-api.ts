@@ -1,4 +1,4 @@
-// Run with: node --import ./test/integration/server-only-hook.mjs --import tsx --test test/integration/path-correction-api.ts
+// Run with: NODE_ENV=test node --import ./test/integration/server-only-hook.mjs --import tsx --test test/integration/path-correction-api.ts
 // In-memory local records and mocked OSM only: no production writes.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -13,6 +13,10 @@ function request(url: string, body?: unknown, reviewer = false, auth = true) {
   return new NextRequest(`http://localhost${url}`, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', ...(auth ? { [reviewer ? 'x-local-review' : 'x-local-contributor']: 'true' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
 }
 test('signed-in pink path edits publish immediately; access restrictions, identities and ratings remain protected', async () => {
+  assert.equal(process.env.NODE_ENV, 'test');
+  assert.ok(!process.env.VERCEL && !process.env.VERCEL_ENV);
+  // Exercise the legacy storage interface in memory. No external store is enabled in tests.
+  process.env.BLOB_READ_WRITE_TOKEN = 'memory-only';
   const originalFetch = globalThis.fetch;
   let version = 7; let restricted = false;
   globalThis.fetch = async () => Response.json({ elements: [

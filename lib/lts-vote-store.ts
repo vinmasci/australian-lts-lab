@@ -1,3 +1,4 @@
+import { liveCommunity, readOnlyCommunity } from './community-access';
 import { list, put } from '@vercel/blob';
 
 const PREFIX = 'ausbug-lts-votes/v1';
@@ -16,7 +17,7 @@ function developmentStore(): DevelopmentStore {
 }
 
 function blobConfigured(): boolean {
-  if (process.env.NODE_ENV !== 'production' && process.env.LTS_VOTE_USE_BLOB_LOCALLY !== 'true') return false;
+  if (!liveCommunity()) return false;
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN || (process.env.VERCEL_OIDC_TOKEN && process.env.BLOB_STORE_ID));
 }
 
@@ -25,6 +26,7 @@ function fullPath(pathname: string): string {
 }
 
 export async function writeVoteRecord(pathname: string, value: unknown): Promise<void> {
+  if (readOnlyCommunity()) throw new Error('Community storage is read-only.');
   const body = JSON.stringify(value);
   if (!blobConfigured()) {
     if (process.env.NODE_ENV === 'production') throw new Error('Community voting storage is not configured.');

@@ -137,15 +137,6 @@ export function SegmentVote({ segment, segments, onSavingChange, onPublished, on
         return;
       }
       try {
-        const observation = await fetch(ltsAppPath('/api/lts-votes'), {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ segment }),
-        });
-        if (!observation.ok) {
-          const result = await observation.json() as { error?: string };
-          throw new Error(result.error || 'This segment could not be checked against the current map.');
-        }
         const params = new URLSearchParams({ dataset: segment.dataset, segmentId: segment.segmentId });
         const token = user ? await user.getIdToken() : null;
         const response = await fetch(ltsAppPath(`/api/lts-votes?${params}`), {

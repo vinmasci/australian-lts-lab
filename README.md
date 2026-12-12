@@ -36,10 +36,14 @@ Set the PMTiles URLs in `.env.local`. Generated PMTiles archives are intentional
 - `LTS_BROUTER_WA_URL`, `LTS_BROUTER_SA_URL`, `LTS_BROUTER_ACT_URL`, `LTS_BROUTER_TAS_URL`, `LTS_BROUTER_NT_URL`: isolated state/territory routing endpoints. Separate stores prevent BRouter&apos;s five-degree tiles from overwriting neighbouring state data.
 - `BROUTER_COMPARISON_URL`: existing AusBUG BRouter endpoint used for the mobile apps' conservative `cyabikepath` (Bike Paths) comparison route.
 - `LTS_ROUTER_CLASSIFIER_VERSION`: classifier label returned by the route API.
+
+### Production-only community settings
+
+Keep the following settings out of preview and development. Vercel production serves community contributions. Other builds read public ratings and keep the route planner available. Opening a road should never update its record. Updates run when a contribution is saved or an authorised reconciliation runs.
+
 - `LTS_FIREBASE_PROJECT_ID`: Firebase project containing the private community contribution collections (production uses the existing billed `cyaroutes` project).
 - `LTS_FIREBASE_SERVICE_ACCOUNT_BASE64`: base64-encoded, server-only credential for the narrowly scoped LTS Lab service account. Never expose this as a `NEXT_PUBLIC_` value.
-- `BLOB_READ_WRITE_TOKEN`: legacy pilot store retained as a migration/recovery source. Local development falls back to an in-memory store when Firestore is not configured.
-- `LTS_VOTE_USE_BLOB_LOCALLY`: optional `true` override for testing the shared Blob store during local development.
+- `BLOB_READ_WRITE_TOKEN`: legacy pilot store retained as a migration/recovery source.
 - `LTS_RECONCILE_TOKEN`: optional server-only machine credential for automated OSM reconciliation jobs. Human review uses Firebase Authentication instead.
 - `LTS_VOTE_HASH_SALT`: separate server-only random value used when hashing network identifiers for abuse controls.
 
@@ -144,3 +148,7 @@ Display boundaries come from Vicmap Admin via the public VicPlan LGA layer. Sour
 The workshop is temporarily hidden. Its menu entries are disabled and `/ltsmap/workshop` and `/ltsmap/workshop/classic` redirect to the normal map, retaining the selected LGA. Old Google trial links still resolve through the workshop route. The complete workshop implementation, island assignments and crossing graphics remain in source for later use. To restore the workshop routes and menus, set `NEXT_PUBLIC_LTS_WORKSHOP_ENABLED=true` and rebuild.
 
 When enabled, the workshop uses Google Maps with native Pegman and in-page Street View; the classic MapLibre version remains at `/ltsmap/workshop/classic`. `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is supplied through deployment configuration. Map loads follow the existing Google Cloud project's billing. Coverage is metropolitan Melbourne and the Ballarat pilot with adjoining whole islands, not all Victoria.
+
+### Isolation checks
+
+Run `NODE_ENV=test node --import ./test/integration/server-only-hook.mjs --import tsx --test test/integration/{preview-isolation,path-correction-api}.ts` with no Vercel environment set. These tests use mocks and in-memory records. To exercise the real vote and approval handlers, run the same node command against `test/integration/production-emulator.ts` inside a fresh Firestore emulator for `demo-lts-rankings`. The test refuses to run without a local emulator.

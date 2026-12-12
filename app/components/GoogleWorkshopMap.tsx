@@ -68,7 +68,7 @@ function nearbyRoad(data:google.maps.Data,map:google.maps.Map,point:google.maps.
   });return result;
 }
 
-export default function GoogleWorkshopMap(){
+export default function GoogleWorkshopMap({ contributionsEnabled }: { contributionsEnabled: boolean }){
   const container=useRef<HTMLDivElement>(null),layers=useRef<Layers|null>(null),tiles=useRef(new Map<string,Feature<Geometry>[]>());
   const actions=useRef<{chooseIsland:(code:string,fit:boolean)=>void;selectRoad:(road:Road)=>void;selectCrossing:(id:string)=>void}>({chooseIsland:()=>{},selectRoad:()=>{},selectCrossing:()=>{}});
   const [map,setMap]=useState<google.maps.Map|null>(null),[bundle,setBundle]=useState<Bundle|null>(null),[error,setError]=useState('');
@@ -225,7 +225,7 @@ export default function GoogleWorkshopMap(){
     </section>}
     {!panoOpen&&road&&<aside className="google-workshop-road-panel" aria-label="Road details"><button className="google-workshop-close" type="button" disabled={saving} onClick={()=>setRoad(null)} aria-label="Close road details">×</button><h2>{String(p.name||'Unnamed road/path')}</h2><p className="google-workshop-score">{Number.isFinite(Number(p.lts))?'LTS '+String(p.lts):'Walk-bike link'} · {String(p.reason||p.trail_reason||'')}</p><dl><div><dt>Road type</dt><dd>{String(p.highway||'Not tagged')}</dd></div><div><dt>Confidence</dt><dd>{String(p.confidence||'Not available')}</dd></div>{p.maxspeed&&<div><dt>Speed used</dt><dd>{String(p.maxspeed)} km/h{p.speed_inferred?' · inferred':''}</dd></div>}{p.lanes_each_direction&&<div><dt>Lanes / direction</dt><dd>{String(p.lanes_each_direction)}{p.lanes_inferred?' · inferred':''}</dd></div>}</dl>
       <div className="google-workshop-road-actions"><button type="button" onClick={()=>{if(map){const pano=map.getStreetView();pano.setPosition(road.point);pano.setVisible(true);}}}>Inspect in Street View</button>{source&&<a href={source} target="_blank" rel="noreferrer">OSM source ↗</a>}</div>
-      {vote?<SegmentVote key={vote.segmentId} segment={vote} onSavingChange={setSaving} onPublished={()=>{tiles.current.clear();setRoadRefresh(v=>v+1);}} onSaved={()=>setSaved('Saved. The map will refresh published ratings.')}/>:<p>This link can be inspected in the current workshop map.</p>}{saved&&<p role="status">{saved}</p>}
+      {!contributionsEnabled?<p>Read-only map. Ratings are disabled here.</p>:vote?<SegmentVote key={vote.segmentId} segment={vote} onSavingChange={setSaving} onPublished={()=>{tiles.current.clear();setRoadRefresh(v=>v+1);}} onSaved={()=>setSaved('Saved. The map will refresh published ratings.')}/>:<p>This link can be inspected in the current workshop map.</p>}{saved&&<p role="status">{saved}</p>}
     </aside>}
     {!panoOpen&&<div className="google-workshop-attribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">LTS data © OpenStreetMap contributors</a></div>}
   </main>;

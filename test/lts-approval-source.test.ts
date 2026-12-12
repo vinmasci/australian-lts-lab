@@ -11,5 +11,5 @@ test('all preview modes read published restrictions and configured production Fi
   for (const mode of ['development', 'preview', 'publicRead']) {
     assert.equal(approvalSource({ ...absent, [mode]: true, blob: true }), 'public');
   }
-  assert.equal(approvalSource({ ...absent, firestore: true, preview: true }), 'firestore');
+  assert.equal(approvalSource({ ...absent, firestore: true, preview: true }), 'public');
 });

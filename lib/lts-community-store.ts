@@ -1,3 +1,4 @@
+import { readOnlyCommunity } from './community-access';
 import 'server-only';
 
 import { approvalSource } from './lts-approval-source';
@@ -7,7 +8,6 @@ import {
   firestoreConfigured,
   listPublishedApprovals,
   listFirestoreReviewItems,
-  observeSegment,
   readFirestoreApproval,
   readFirestoreModerationStatus,
   readFirestoreVotes,
@@ -69,7 +69,7 @@ export async function rejectCommunitySegment(dataset: string, segmentId: string,
 export function communityApprovalSource(): 'firestore' | 'public' | 'blob' {
   return approvalSource({
     firestore: firestoreConfigured(), development: process.env.NODE_ENV === 'development',
-    preview: process.env.VERCEL_ENV === 'preview',
+    preview: readOnlyCommunity(),
     publicRead: process.env.LTS_USE_PUBLIC_COMMUNITY_APPROVALS === 'true' && process.env.VERCEL_ENV !== 'production',
     blob: Boolean(process.env.BLOB_READ_WRITE_TOKEN || (process.env.VERCEL_OIDC_TOKEN && process.env.BLOB_STORE_ID)),
   });
@@ -109,10 +109,6 @@ export async function publishedCommunityApprovals(dataset: string): Promise<Arra
   }
   return (await listVoteRecords<LtsApproval>(`approvals/${dataset}/`, 1000))
     .filter((approval) => approval.dataset === dataset) as unknown as Array<Record<string, unknown>>;
-}
-
-export async function observeCommunitySegment(segment: VoteSegment): Promise<void> {
-  if (firestoreConfigured()) await observeSegment(segment);
 }
 
 export async function reconcileCommunityDataset(dataset: string, segments: VoteSegment[], complete: boolean): Promise<ReconciliationResult> {

@@ -1,3 +1,4 @@
+import { readOnlyCommunity, readOnlyResponse } from '@/lib/community-access';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   emptyRideabilityCounts,
@@ -75,6 +76,7 @@ function reviewItem(item: Awaited<ReturnType<typeof communityReviewItems>>[numbe
 }
 
 export async function GET(request: NextRequest) {
+  if (readOnlyCommunity()) return readOnlyResponse();
   if (!await authenticatedReviewer(request)) return NextResponse.json({ error: 'Reviewer sign-in required.' }, { status: 401 });
   try {
     const requestedStatus = request.nextUrl.searchParams.get('status') || 'pending';
@@ -92,6 +94,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (readOnlyCommunity()) return readOnlyResponse();
   const identity = await authenticatedReviewer(request);
   if (!identity) return NextResponse.json({ error: 'Reviewer sign-in required.' }, { status: 401 });
   try {

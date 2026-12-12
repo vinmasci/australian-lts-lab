@@ -1,3 +1,4 @@
+import { readOnlyCommunity, readOnlyResponse } from '@/lib/community-access';
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import {
@@ -73,6 +74,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (readOnlyCommunity()) return readOnlyResponse();
   const contributor = await authenticatedContributor(request);
   if (!contributor) return NextResponse.json({ error: 'Sign in with an AusBUG account to report signage.' }, { status: 401 });
   try {

@@ -1,3 +1,4 @@
+import { readOnlyCommunity, readOnlyResponse } from '@/lib/community-access';
 import { mergePathCorrections } from '@/lib/path-corrections';
 import { currentPublishedPaths } from '@/lib/path-correction-osm';
 import { hasReviewedMinimumOverride } from '@/lib/lts-minimum-override';
@@ -27,14 +28,12 @@ import {
   communityApprovalSource,
   communityModerationStatus,
   communityVotes,
-  observeCommunitySegment,
   publishedCommunityApprovals,
   saveCommunityApproval,
   saveCommunityVote,
 } from '@/lib/lts-community-store';
 import { enforceVoteRateLimit, RateLimitError } from '@/lib/lts-rate-limit';
 import { authenticatedContributor } from '@/lib/lts-review-auth';
-import { firestoreConfigured } from '@/lib/lts-firestore';
 
 export const dynamic = 'force-dynamic';
 
@@ -205,7 +204,7 @@ export async function GET(request: NextRequest) {
 
     const segmentId = request.nextUrl.searchParams.get('segmentId') || '';
     if (!validIdentifier(segmentId, 160)) return NextResponse.json({ error: 'Invalid segment.' }, { status: 400 });
-    if (process.env.NODE_ENV === 'development' && !firestoreConfigured() && !request.headers.has('authorization')) {
+    if (readOnlyCommunity()) {
       const params = new URLSearchParams({ dataset, segmentId });
       const response = await fetch(`https://ausbug.app/ltsmap/api/lts-votes?${params}`, { cache: 'no-store', signal: AbortSignal.timeout(12000) });
       if (!response.ok) throw new Error('Public votes are temporarily unavailable.');
@@ -225,10 +224,12 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
+  if (readOnlyCommunity()) return readOnlyResponse();
   try {
     const body = await request.json() as { segment?: unknown };
     if (!validSegment(body.segment)) return NextResponse.json({ error: 'Invalid segment data.' }, { status: 400 });
-    await observeCommunitySegment(body.segment);
+    // Older clients still send this on selection. Only a saved vote or trusted
+    // reconciliation should update a segment, its approval or its dataset.
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error('[LTS segment observation]', error);
@@ -237,6 +238,7 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (readOnlyCommunity()) return readOnlyResponse();
   const contributor = await authenticatedContributor(request);
   if (!contributor) return NextResponse.json({ error: 'Sign in with an AusBUG account to contribute.' }, { status: 401 });
   try {

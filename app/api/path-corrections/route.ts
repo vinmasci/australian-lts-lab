@@ -1,3 +1,4 @@
+import { readOnlyCommunity, readOnlyResponse } from '@/lib/community-access';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticatedContributor } from '@/lib/lts-review-auth';
 import { currentPath } from '@/lib/path-correction-osm';
@@ -6,6 +7,7 @@ import { isPathType, validPathSegment, pathApprovalError, type PathCorrection, t
 import { publishPathCorrection, getPathCorrection, pathCorrectionId } from '@/lib/path-correction-store';
 export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
+  if (readOnlyCommunity()) return readOnlyResponse();
   const identity = await authenticatedContributor(request);
   if (!identity) return NextResponse.json({ error: 'Sign in to view your path correction.' }, { status: 401 });
   try {
@@ -15,6 +17,7 @@ export async function GET(request: NextRequest) {
   } catch { return NextResponse.json({ error: 'Path corrections are unavailable.' }, { status: 503 }); }
 }
 export async function POST(request: NextRequest) {
+  if (readOnlyCommunity()) return readOnlyResponse();
   const identity = await authenticatedContributor(request);
   if (!identity) return NextResponse.json({ error: 'Sign in with an AusBUG account first.' }, { status: 401 });
   try {

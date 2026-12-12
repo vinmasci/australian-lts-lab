@@ -1,3 +1,4 @@
+import { readOnlyCommunity, readOnlyResponse } from '@/lib/community-access';
 import { NextRequest, NextResponse } from 'next/server';
 import { reconcileCommunityDataset, registerCommunityDataset } from '@/lib/lts-community-store';
 import { isLtsVoteLevel, type VoteSegment } from '@/lib/lts-voting';
@@ -21,6 +22,7 @@ function validSegment(value: unknown, dataset: string): value is VoteSegment {
 }
 
 export async function POST(request: NextRequest) {
+  if (readOnlyCommunity()) return readOnlyResponse();
   if (!await reconciliationAuthorised(request)) return NextResponse.json({ error: 'Reviewer or reconciliation authorisation required.' }, { status: 401 });
   try {
     const body = await request.json() as {

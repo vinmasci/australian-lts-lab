@@ -548,7 +548,7 @@ function trafficFreshness(value: FeatureProperties[string]): { label: string; cl
   return { label: `Historical · ${age} years old`, className: 'border-rose-300/30 bg-rose-300/15 text-rose-200' };
 }
 
-export default function LtsMap({workshopMode=false}:{workshopMode?:boolean}) {
+export default function LtsMap({workshopMode=false, contributionsEnabled}:{workshopMode?:boolean; contributionsEnabled:boolean}) {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [workshopMap,setWorkshopMap]=useState<maplibregl.Map|null>(null);
@@ -1627,7 +1627,8 @@ export default function LtsMap({workshopMode=false}:{workshopMode?:boolean}) {
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           )}
-          {(selectedVoteSegment || selectedDismountSegment) && <details className="lts-disclosure lts-contribution" open={contributionExpanded} onToggle={event => setContributionExpanded(event.currentTarget.open)}>
+          {!contributionsEnabled && <p className="lts-selection-note">Read-only map. Ratings and corrections are disabled here.</p>}
+          {contributionsEnabled && (selectedVoteSegment || selectedDismountSegment) && <details className="lts-disclosure lts-contribution" open={contributionExpanded} onToggle={event => setContributionExpanded(event.currentTarget.open)}>
             <summary>Rate or correct this {selected.feature_kind === 'crossing' ? 'crossing' : 'road'}</summary>
             <div className="lts-contribution-body">
           {selectedVoteSegment && <>

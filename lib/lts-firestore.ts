@@ -1,3 +1,4 @@
+import { liveCommunity } from './community-access';
 import 'server-only';
 
 import { createHash } from 'node:crypto';
@@ -99,10 +100,11 @@ function decodeApproval(value: DocumentData): LtsApproval {
 }
 
 export function firestoreConfigured(): boolean {
-  return Boolean(process.env.LTS_FIREBASE_SERVICE_ACCOUNT_BASE64 || process.env.GOOGLE_APPLICATION_CREDENTIALS);
+  return liveCommunity() && Boolean(process.env.LTS_FIREBASE_SERVICE_ACCOUNT_BASE64 || process.env.GOOGLE_APPLICATION_CREDENTIALS);
 }
 
 export function communityFirebaseApp(): App {
+  if (!firestoreConfigured()) throw new Error('Community credentials are unavailable here.');
   const existing = getApps().find((app) => app.name === 'ausbug-lts-community');
   if (existing) return existing;
   const projectId = (process.env.LTS_FIREBASE_PROJECT_ID || 'cyaroutes').trim();

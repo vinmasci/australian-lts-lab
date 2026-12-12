@@ -2,8 +2,8 @@
 export function approvalSource(options: {
   firestore: boolean; development: boolean; preview: boolean; publicRead: boolean; blob: boolean;
 }): 'firestore' | 'public' | 'blob' {
-  if (options.firestore) return 'firestore';
   if (options.development || options.preview || options.publicRead) return 'public';
+  if (options.firestore) return 'firestore';
   if (options.blob) return 'blob';
   throw new Error('Published community restriction storage is not configured. Routing is temporarily unavailable.');
 }

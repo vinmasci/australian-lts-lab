@@ -1,3 +1,4 @@
+import { readOnlyCommunity, readOnlyResponse } from '@/lib/community-access';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticatedReviewer } from '@/lib/lts-review-auth';
 import { getPathCorrection, listPathCorrections, decidePathCorrection } from '@/lib/path-correction-store';
@@ -5,6 +6,7 @@ import { currentPath } from '@/lib/path-correction-osm';
 import { isPathType, pathApprovalError, validPathSegment, type PathCorrection, type PublishedPathCorrection } from '@/lib/path-corrections';
 export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
+  if (readOnlyCommunity()) return readOnlyResponse();
   if (!await authenticatedReviewer(request)) return NextResponse.json({ error: 'Reviewer sign-in required.' }, { status: 401 });
   try {
     const status = request.nextUrl.searchParams.get('status') || 'pending';
@@ -14,6 +16,7 @@ export async function GET(request: NextRequest) {
   } catch { return NextResponse.json({ error: 'Path correction review is unavailable.' }, { status: 503 }); }
 }
 export async function POST(request: NextRequest) {
+  if (readOnlyCommunity()) return readOnlyResponse();
   const reviewer = await authenticatedReviewer(request);
   if (!reviewer) return NextResponse.json({ error: 'Reviewer sign-in required.' }, { status: 401 });
   try {

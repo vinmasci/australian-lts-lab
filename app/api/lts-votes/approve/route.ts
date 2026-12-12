@@ -1,3 +1,4 @@
+import { readOnlyCommunity, readOnlyResponse } from '@/lib/community-access';
 import { NextRequest, NextResponse } from 'next/server';
 import { isLtsVoteLevel, isRideabilityLevel, projectApprovedLts, type LtsApproval, type StoredLtsVote } from '@/lib/lts-voting';
 import { communityVotes, saveCommunityApproval } from '@/lib/lts-community-store';
@@ -11,6 +12,7 @@ const DATASETS = new Set([
 ]);
 
 export async function POST(request: NextRequest) {
+  if (readOnlyCommunity()) return readOnlyResponse();
   const reviewer = await authenticatedReviewer(request);
   if (!reviewer) return NextResponse.json({ error: 'Reviewer sign-in required.' }, { status: 401 });
   try {
