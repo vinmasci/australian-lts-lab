@@ -62,3 +62,39 @@ test('only production can use community credentials, including with stale settin
   assert.equal((await PUT(req('PUT'))).status,200);
   assert.equal((await POST(new NextRequest('https://example.invalid',{method:'POST'}))).status,401);
 });
+
+test('public previews load one overlay, one tile and one activity page without credentials', async t => {
+  const {publishedCommunityApprovals} = await import('@/lib/lts-community-store');
+  const {routingExclusions} = await import('@/lib/lts-routing-exclusions');
+  const {GET:tile} = await import('@/app/api/lts-tiles/[dataset]/[z]/[x]/[y]/route');
+  const {GET:activity} = await import('@/app/api/lts-activity/route');
+  const env=process.env;
+  const previousFetch=globalThis.fetch;
+  t.after(()=>{process.env=env;globalThis.fetch=previousFetch;});
+  process.env={NODE_ENV:'production',VERCEL:'1',VERCEL_ENV:'preview'};
+  const calls: string[]=[];
+  globalThis.fetch = async (url, init) => {
+    assert.ok(!init?.headers && !init?.body && !init?.method);
+    const path = new URL(String(url));
+    assert.equal(path.origin,'https://ausbug.app');
+    calls.push(path.pathname);
+    if(path.pathname.endsWith('/lts-activity')) return Response.json({activity:[],nextCursor:null});
+    if(path.pathname.endsWith('.pbf')) return new Response(new Uint8Array([1,2,3]));
+    const features = Array.from({length:865}, (_,i)=>({
+      properties:{segment_id:'segment:w'+(i+1),lts:i===0?4.5:1.5,reconciliation_status:'current'},
+      geometry:segment.geometry,
+    }));
+    return Response.json({type:'FeatureCollection',features});
+  };
+  const records=await publishedCommunityApprovals('victoria');
+  assert.equal(records.length,865);
+  assert.equal(records[1].approvedLts,1.5);
+  assert.deepEqual(routingExclusions('victoria',records).map(r=>r.segmentId),['segment:w1']);
+  const result=await tile(req('GET'),{params:Promise.resolve({dataset:'victoria',z:'1',x:'1',y:'0.pbf'})});
+  assert.equal(result.status,200);
+  assert.deepEqual([...new Uint8Array(await result.arrayBuffer())],[1,2,3]);
+  assert.equal((await activity(req('GET'))).status,200);
+  assert.deepEqual(calls,['/ltsmap/api/lts-votes','/ltsmap/api/lts-tiles/victoria/1/1/0.pbf','/ltsmap/api/lts-activity']);
+  globalThis.fetch=async()=>Response.json({invalid:true});
+  await assert.rejects(publishedCommunityApprovals('victoria'),/invalid/);
+});

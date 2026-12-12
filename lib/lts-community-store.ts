@@ -1,3 +1,4 @@
+import { isLtsVoteLevel } from './lts-voting';
 import { readOnlyCommunity } from './community-access';
 import 'server-only';
 
@@ -79,33 +80,27 @@ export async function publishedCommunityApprovals(dataset: string): Promise<Arra
   const source = communityApprovalSource();
   if (source === 'firestore') return listPublishedApprovals(dataset) as Promise<Array<Record<string, unknown>>>;
   if (source === 'public') {
-    // Read the public production records for previews, rather than silently
-    // painting an empty development store. Never forward credentials or writes.
-    const read = async (params: URLSearchParams) => {
-      const response = await fetch(`https://ausbug.app/ltsmap/api/lts-votes?${params}`, {
-        next: { revalidate: 60 }, signal: AbortSignal.timeout(12000),
-      });
-      if (!response.ok) throw new Error('Published community records are unavailable.');
-      return response.json();
-    };
-    const collection = await read(new URLSearchParams({ dataset, approved: '1' })) as {
-      features: Array<{ properties: { segment_id: string } }>;
-    };
-    const approvals: Array<Record<string, unknown>> = [];
-    // Bound concurrent requests; use each original vote target and base score
-    // so preview calculations do not average an already-adjusted score again.
-    for (let start = 0; start < collection.features.length; start += 6) {
-      const batch = await Promise.all(collection.features.slice(start, start + 6).map(async feature => {
-        const result = await read(new URLSearchParams({ dataset, segmentId: feature.properties.segment_id }));
-        return result.approval as LtsApproval | null;
-      }));
-      for (const approval of batch) {
-        if (approval && approval.status !== 'needs_review' && approval.status !== 'orphaned') {
-          approvals.push(approval as unknown as Record<string, unknown>);
-        }
-      }
+    // Preview routing only needs the published ratings and geometry. Do not
+    // request a separate vote history for every road in a state.
+    const params = new URLSearchParams({ dataset, approved: '1' });
+    const response = await fetch(`https://ausbug.app/ltsmap/api/lts-votes?${params}`, {
+      next: { revalidate: 60 }, signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) throw new Error('Published community records are unavailable.');
+    const collection = await response.json();
+    if (collection?.type !== 'FeatureCollection' || !Array.isArray(collection.features)) {
+      throw new Error('Published community records are invalid.');
     }
-    return approvals;
+    return collection.features.flatMap((feature: GeoJSON.Feature) => {
+      const fields = feature.properties;
+      if (fields?.path_only) return [];
+      if (typeof fields?.segment_id !== 'string' || !isLtsVoteLevel(fields.lts)) {
+        throw new Error('Invalid published road rating.');
+      }
+      // The overlay already contains the final LTS after speed and review rules.
+      return [{ dataset, segmentId: fields.segment_id, approvedLts: fields.lts,
+        status: fields.reconciliation_status, geometry: feature.geometry }];
+    });
   }
   return (await listVoteRecords<LtsApproval>(`approvals/${dataset}/`, 1000))
     .filter((approval) => approval.dataset === dataset) as unknown as Array<Record<string, unknown>>;

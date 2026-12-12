@@ -1,3 +1,4 @@
+import { readOnlyCommunity } from '@/lib/community-access';
 import { NextRequest } from 'next/server';
 import { promisify } from 'node:util';
 import { gzip as gzipCallback } from 'node:zlib';
@@ -73,6 +74,18 @@ export async function GET(
   }
 
   try {
+    if (readOnlyCommunity()) {
+      // The public tile already includes approved path corrections and overrides.
+      // Only forward the validated coordinates. Never forward cookies or tokens.
+      const url = `https://ausbug.app/ltsmap/api/lts-tiles/${path.dataset}/${z}/${x}/${y}.pbf`;
+      const tile = await fetch(url, { signal: AbortSignal.timeout(12000) });
+      if (!tile.ok) throw new Error('Published tile unavailable.');
+      return new Response(tile.status === 204 ? null : tile.body, {
+        status: tile.status,
+        headers: { 'Content-Type': 'application/vnd.mapbox-vector-tile',
+          'Cache-Control': 'public, max-age=300, s-maxage=300', 'Access-Control-Allow-Origin': '*' },
+      });
+    }
     const [tile, ratings, paths] = await Promise.all([
       archiveFor(path.dataset).then(archive => archive.getZxy(z, x, y, request.signal)),
       communityTileRatings(path.dataset),
