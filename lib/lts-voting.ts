@@ -26,7 +26,7 @@ export const LTS_VOTE_LABELS: Record<LtsVoteLevel, string> = {
 
 export const LTS_VOTE_DESCRIPTIONS: Record<LtsVoteLevel, string> = {
   1: 'Traffic-free, protected or calm enough for children and less-confident riders.',
-  1.5: 'A trafficable road above 30 km/h that carries very little motor traffic.',
+  1.5: 'A quiet local street with a 30 km/h limit, or another road rated quiet by riders.',
   2: 'Generally comfortable for most adults, with low traffic stress or useful separation.',
   3: 'Noticeable traffic stress, suited to more-confident riders who can tolerate moderate interaction.',
   4: 'High stress from fast or heavy traffic, difficult crossings or little meaningful separation.',
@@ -228,6 +228,20 @@ export function hardSpeedRuleFloor(currentLts: number, maxspeed?: number): LtsVo
 export function applyHardSpeedRuleFloor(currentLts: number, proposedLts: LtsVoteLevel, maxspeed?: number): LtsVoteLevel {
   const hardFloor = hardSpeedRuleFloor(currentLts, maxspeed);
   return hardFloor === null ? proposedLts : Math.max(proposedLts, hardFloor) as LtsVoteLevel;
+}
+
+export const THIRTY_ZONE_CLASSIFIER = 'au-lts-v0.7-rural-unsealed-30kmh';
+
+/** Preserve the approval as recorded. Only a reconciled 30-zone default
+ * changes the base used to display an older decision. */
+export function currentApprovalBase(approval: {
+  baseLts: number; segment?: VoteSegment; status?: unknown;
+}): number {
+  const { segment, status } = approval;
+  return (status === 'current' || status === 'carried_forward')
+    && segment?.currentLts === 1.5 && approval.baseLts === 1
+    && segment.classifierVersion === THIRTY_ZONE_CLASSIFIER
+    ? 1.5 : approval.baseLts;
 }
 
 export function projectApprovedLts(currentLts: number, targetLts: LtsVoteLevel, maxspeed?: number): LtsVoteLevel {

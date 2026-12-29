@@ -6,6 +6,7 @@ import { cert, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getFirestore, type DocumentData, type Firestore } from 'firebase-admin/firestore';
 import { createLtsContributionEvent } from '@/lib/lts-contribution-audit';
 import { bestSegmentMatch, segmentMatch } from '@/lib/lts-reconciliation';
+import { currentApprovalBase } from '@/lib/lts-voting';
 import type { LtsApproval, ModerationStatus, ReconciliationStatus, ReviewerAudit, StoredLtsVote, VoteSegment } from '@/lib/lts-voting';
 
 const COLLECTIONS = {
@@ -137,6 +138,8 @@ async function publishApproval(db: Firestore, documentId: string, approval: LtsA
     dataset: approval.dataset,
     segmentId: segment.segmentId,
     osmId: segment.osmId || null,
+    // The public feed needs the classifier input to avoid averaging twice.
+    ...(currentApprovalBase(approval) === 1.5 ? { baseLts: 1.5 } : {}),
     approvedLts: approval.approvedLts,
     approvedRideability: approval.approvedRideability ?? null,
     targetLts: approval.targetLts,

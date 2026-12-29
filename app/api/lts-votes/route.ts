@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   applyHardSpeedRuleFloor,
+  currentApprovalBase,
   emptyVoteCounts,
   emptyRideabilityCounts,
   isLtsVoteLevel,
@@ -99,11 +100,11 @@ async function summary(dataset: string, segmentId: string, contributorUid?: stri
   }
   const leadingTarget = leadingVote(counts);
   const representative = [...votes].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0];
-  const baseLts = representative?.currentLts;
   const [approval, moderationStatus] = await Promise.all([
     communityApproval(dataset, segmentId),
     communityModerationStatus(dataset, segmentId),
   ]);
+  const baseLts = approval && currentApprovalBase(approval) === 1.5 ? 1.5 : representative?.currentLts;
   const voterKey = contributorUid ? digest(contributorUid) : null;
   const yourRecord = votes.find((vote) => vote.voterKey === voterKey);
   const ltsTotal = Object.values(counts).reduce((sum, count) => sum + count, 0);
@@ -111,7 +112,7 @@ async function summary(dataset: string, segmentId: string, contributorUid?: stri
   const publicApproval = approval ? {
     ...approval,
     approvedLts: hasReviewedMinimumOverride(approval) ? approval.approvedLts : projectApprovedLts(
-      approval.baseLts,
+      currentApprovalBase(approval),
       approval.targetLts,
       approval.segment?.maxspeed,
     ),
@@ -171,7 +172,9 @@ export async function GET(request: NextRequest) {
           .filter((approval) => approval.dataset === dataset && isLtsVoteLevel(approval.approvedLts))
           .map((approval) => {
             const segment = approval.segment as VoteSegment | undefined;
-            const baseLts = Number(approval.baseLts ?? segment?.currentLts);
+            const baseLts = currentApprovalBase({
+              baseLts: Number(approval.baseLts ?? segment?.currentLts), segment, status: approval.status,
+            });
             const reviewedOverride = hasReviewedMinimumOverride(approval);
             const publishedLts = reviewedOverride ? approval.approvedLts : projectApprovedLts(
               Number.isFinite(baseLts) ? baseLts : Number(approval.approvedLts),
@@ -211,7 +214,7 @@ export async function GET(request: NextRequest) {
       const result = await response.json() as SegmentVoteSummary;
       if (result.approval) {
         const approval = result.approval;
-        if (!hasReviewedMinimumOverride(approval)) approval.approvedLts = projectApprovedLts(approval.baseLts, approval.targetLts, approval.segment?.maxspeed);
+        if (!hasReviewedMinimumOverride(approval)) approval.approvedLts = projectApprovedLts(currentApprovalBase(approval), approval.targetLts, approval.segment?.maxspeed);
       }
       return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
     }

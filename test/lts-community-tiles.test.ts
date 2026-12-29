@@ -128,3 +128,32 @@ test('reviewed pink paths change classification without changing geometry or unr
   assert.equal(output.feature(2).properties.is_mtb, true);
   assert.deepEqual(output.feature(3).properties, original.feature(3).properties);
 });
+
+test('a new 1.5 street uses the approved choice once and preserves legacy decisions and exclusions', () => {
+  const input = fromGeojsonVt({ lts: { features: [
+    { id: 1, type: 2, geometry: [[[1, 2], [30, 80]]], tags: {
+      feature_kind: 'segment', osm_id: 'w30', maxspeed: 30, lts: 1.5, lts_forward: 1.5, lts_backward: 1.5,
+    } },
+  ] } } as unknown as Parameters<typeof fromGeojsonVt>[0]);
+  const original = { dataset: 'victoria', segmentId: 'segment:w30', status: 'carried_forward', baseLts: 1 };
+  const result = (values: Record<string, unknown>) => {
+    const record = Object.freeze({ ...original, ...values });
+    const ratings = tileApprovals('victoria', [record]);
+    const props = new VectorTile(new Pbf(applyTileApprovals(input, ratings))).layers.lts.feature(0).properties;
+    assert.equal(props.lts_forward, props.lts);
+    assert.equal(props.lts_backward, props.lts);
+    return props;
+  };
+  for (const [targetLts, approvedLts, expected] of [
+    [1, 1, 1], [1.5, 1.5, 1.5], [2, 2, 2], [3, 2, 3], [4, 3, 3], [4.5, 4.5, 4.5],
+  ]) {
+    const props = result({ targetLts, approvedLts });
+    assert.equal(props.lts, expected);
+    assert.equal(props.base_lts, 1.5);
+  }
+  assert.equal(result({ approvedLts: 2 }).lts, 2);
+  assert.equal(result({ approvedLts: 4.5, targetLts: 1 }).lts, 4.5);
+  assert.equal(result({ approvedLts: 2, targetLts: 3, status: 'needs_review' }).lts, 1.5);
+  assert.equal(result({ approvedLts: 1, targetLts: 3, status: 'current', approvedAt: 'now',
+    minimumRatingOverride: { approvedAt: 'now', approvedLts: 1, reason: 'Reviewed' } }).lts, 1);
+});

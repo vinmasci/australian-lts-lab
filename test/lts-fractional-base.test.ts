@@ -3,7 +3,9 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { isLtsVoteLevel, projectApprovedLts } from '@/lib/lts-voting';
+import { isLtsVoteLevel, projectApprovedLts, currentApprovalBase } from '@/lib/lts-voting';
+import * as voting from '@/lib/lts-voting';
+import { hasReviewedMinimumOverride } from '@/lib/lts-minimum-override';
 
 // Exercise the actual route validators without authenticating or writing votes.
 function validator(file: string, end: string) {
@@ -31,4 +33,37 @@ for (const [file, end] of [
 }
 test('votes from a 1.5 base preserve all three intended results', () => {
   for (const target of [1,1.5,2] as const) assert.equal(projectApprovedLts(1.5,target),target);
+});
+
+test('an updated street counts the latest vote per rider and keeps the decision and history intact', async () => {
+  const road = { ...segment(1.5), currentLts: 1.5, classifierVersion: 'au-lts-v0.7-rural-unsealed-30kmh',
+    maxspeed: 30, geometry: { type: 'LineString' as const, coordinates: [[145,-37],[145.001,-37]] } };
+  const previous = { ...road, currentLts: 1, classifierVersion: 'au-lts-v0.6-rural-unsealed' };
+  const approval = { segment: road, status: 'carried_forward', baseLts: 1, approvedLts: 2, targetLts: 3 };
+  const votes = [
+    { voterKey: 'a', targetLts: 1, updatedAt: '2026-12-01' },
+    { voterKey: 'a', targetLts: 3, updatedAt: '2026-12-02' },
+    { voterKey: 'b', targetLts: 2, updatedAt: '2026-12-03' },
+  ].map(vote => ({ ...vote, ...previous, segment: previous, rideability: 2, note: 'Smooth' }));
+  const before = JSON.stringify({ votes, approval });
+  const source = readFileSync(new URL('../app/api/lts-votes/route.ts', import.meta.url), 'utf8');
+  const code = ts.transpileModule(source.slice(source.indexOf('async function summary'), source.indexOf('export async function GET')),
+    { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  const context = vm.createContext({ ...voting, hasReviewedMinimumOverride, communityVotes: async () => votes,
+    communityApproval: async () => approval, communityModerationStatus: async () => 'approved' });
+  vm.runInContext(code, context);
+  const result = await context.summary(road.dataset, road.segmentId);
+  assert.equal(result.total, 2);
+  assert.equal(result.counts['1'], 0);
+  assert.equal(result.counts['2'], 1);
+  assert.equal(result.counts['3'], 1);
+  assert.equal(result.leadingTarget, 3);
+  assert.equal(result.projectedLts, 3);
+  assert.equal(result.approval.approvedLts, 3);
+  assert.equal(result.rideabilityTotal, 2);
+  assert.equal(result.publicContributions.length, 2);
+  assert.equal(JSON.stringify({ votes, approval }), before);
+  assert.equal(currentApprovalBase({ ...approval, status: 'needs_review' }), 1);
+  assert.equal(currentApprovalBase({ ...approval, segment: previous }), 1);
+  assert.equal(currentApprovalBase({ ...approval, baseLts: 4 }), 4);
 });

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { firestoreConfigured, recentCommunitySegments } from '@/lib/lts-firestore';
-import { projectApprovedLts, publishedLtsContributions } from '@/lib/lts-voting';
+import { currentApprovalBase, projectApprovedLts, publishedLtsContributions } from '@/lib/lts-voting';
 import { readOnlyCommunity } from '@/lib/community-access';
 
 export const dynamic = 'force-dynamic';
@@ -28,8 +28,8 @@ export async function GET(request: NextRequest) {
         name: record.current.name || 'Unnamed road/path',
         updatedAt: record.lastContributionAt,
         status: published ? 'published' : 'pending',
-        baseLts: published ? approval!.baseLts : null,
-        lts: published ? projectApprovedLts(approval!.baseLts, approval!.targetLts, record.current.maxspeed) : null,
+        baseLts: published ? currentApprovalBase(approval!) : null,
+        lts: published ? projectApprovedLts(currentApprovalBase(approval!), approval!.targetLts, record.current.maxspeed) : null,
         publishedAt: published ? approval!.approvedAt : null,
         contributions: publishedLtsContributions(votes, published),
         center: point?.length >= 2 ? point.slice(0, 2) : null,

@@ -473,7 +473,8 @@ function geometryFingerprint(geometry: GeoJSON.Geometry): string {
 
 function voteSegmentFromFeature(feature: Pick<MapGeoJSONFeature, 'properties' | 'geometry' | 'id'>, dataset: DatasetKey, metadata?: LtsMetadata | null): VoteSegment | null {
   const properties = feature.properties as FeatureProperties;
-  const currentLts = Number(properties.lts);
+  // A community overlay can already include an average. Start from the new road score.
+  const currentLts = Number(properties.base_lts) === 1.5 ? 1.5 : Number(properties.lts);
   if (!isLtsVoteLevel(currentLts)) return null;
   const featureKind = String(properties.feature_kind || 'segment');
   if (featureKind !== 'segment' && featureKind !== 'crossing') return null;
@@ -1037,9 +1038,19 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
             selectionRef.current = feature && segment ? [{ segment, feature }] : [];
           }
           setVoteSelection(selectionRef.current.map((entry) => entry.segment));
-          const publishedPath = feature && map.queryRenderedFeatures(event.point, { layers: ['lts-approved-line'] })
-            .find(part => part.properties?.segment_id === segment?.segmentId && part.properties?.path_type);
-          setSelected(feature ? { ...feature.properties, ...(publishedPath ? { reviewed_path_type: publishedPath.properties.path_type } : {}) } as FeatureProperties : null);
+          const selectedSegment = selectionRef.current[0]?.segment;
+          const published = feature && map.queryRenderedFeatures(event.point, { layers: ['lts-approved-line'] })
+            .find(part => part.properties?.segment_id === selectedSegment?.segmentId)?.properties;
+          // The web map draws the published layer over raw PMTiles. Keep the
+          // vote input at 1.5 even when the selected road displays a different score.
+          const roadRating = selectedSegment?.currentLts === 1.5 && !published?.path_only
+            && isLtsVoteLevel(published?.lts) ? published.lts : undefined;
+          setSelected(feature ? {
+            ...feature.properties,
+            ...(published?.path_type ? { reviewed_path_type: published.path_type } : {}),
+            ...(roadRating !== undefined ? { lts: roadRating, lts_forward: roadRating,
+              ...(feature.properties.lts_backward != null ? { lts_backward: roadRating } : {}) } : {}),
+          } as FeatureProperties : null);
           setSelectedVoteSegment(selectionRef.current[0]?.segment ?? null);
           if (feature) {
             setMapPanelExpanded(false);
@@ -1784,7 +1795,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
                   {LTS_LEVELS.map((level) => (
                     <div key={level} className="flex items-center gap-3 rounded-xl bg-white/5 p-3">
                       <span className="lts-score-badge" style={{ background: LTS_COLOURS[level], color: level === 2 || level >= 4 ? '#fff' : '#10202b' }}>L{level}</span>
-                      <div><p className="font-semibold text-white">{LTS_LABELS[level]}</p><p className="text-sm text-slate-400">{level === 1 ? 'Very little interaction with motor traffic' : level === 1.5 ? 'Community-identified quieter road, informed by local knowledge' : level === 2 ? 'Lower-stress conditions for many adults' : level === 3 ? 'More traffic interaction; confident riders' : level === 4 ? 'High-speed, high-volume or otherwise stressful conditions' : 'Hostile link or crossing: excluded from Stress Free routes, even for a few metres'}</p></div>
+                      <div><p className="font-semibold text-white">{LTS_LABELS[level]}</p><p className="text-sm text-slate-400">{level === 1 ? 'Very little interaction with motor traffic' : level === 1.5 ? 'Quiet 30 km/h street or road rated quiet by riders' : level === 2 ? 'Lower-stress conditions for many adults' : level === 3 ? 'More traffic interaction; confident riders' : level === 4 ? 'High-speed, high-volume or otherwise stressful conditions' : 'Hostile link or crossing: excluded from Stress Free routes, even for a few metres'}</p></div>
                     </div>
                   ))}
                 </div>
@@ -1832,7 +1843,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
                 <ol className="about-score-steps">
                   <li><strong>Check access.</strong><span>Check whether cycling is permitted. Dismount links are grey and have no LTS score.</span></li>
                   <li><strong>Assess each direction.</strong><span>Use speed, lanes and cycling facilities to set the base score.</span></li>
-                  <li><strong>Apply community adjustments.</strong><span>LTS 4 roads use the average of the base score and approved vote, rounded up. LTS 2 → 1.5 stays a direct adjustment. An LTS 4.5 result is an explicit routing exclusion and is never averaged down.</span></li>
+                  <li><strong>Apply community adjustments.</strong><span>LTS 4 roads use the average of the base score and approved vote, rounded up. On a street starting at 1.5, approved ratings of 1, 1.5 or 2 apply directly. Ratings of 3 or 4 average with 1.5 and round up to 3. An LTS 4.5 result is an explicit routing exclusion and is never averaged down.</span></li>
                   <li><strong>Display the result.</strong><span>The map shows the worse of the two scored travel directions.</span></li>
                 </ol>
                 <details className="about-subdetail"><summary>Access, directions and evidence</summary>
@@ -1855,7 +1866,9 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
                     <tbody className="divide-y divide-white/10 align-top">
                       <tr><td className="px-3 py-2 font-semibold text-slate-200">Traffic-free path or protected lane</td><td className="px-3 py-2">LTS 1. This includes mapped cycleways/paths and on-road cycling treatments tagged as track, protected, separate or separated.</td></tr>
                       <tr><td className="px-3 py-2 font-semibold text-slate-200">Dismount / walk-bike link</td><td className="px-3 py-2">No LTS score. A way tagged <code>bicycle=dismount</code> can be shown grey using the optional layer and may remain routable with a strong penalty, but is not represented as permission to ride.</td></tr>
-                      <tr><td className="px-3 py-2 font-semibold text-slate-200">Slow local street</td><td className="px-3 py-2">A living street, or a local road at 30 km/h or less: LTS 1 with one lane per direction; LTS 2 with more. Roundabouts do not receive this shortcut.</td></tr>
+                      <tr><td className="px-3 py-2 font-semibold text-slate-200">Slow local street</td><td className="px-3 py-2">{metadata?.classifier_version.includes('30kmh')
+                        ? 'A quiet local street with a recorded 30 km/h limit starts at LTS 1.5. A lower limit or an assumed 30 starts at LTS 1. More than one lane per direction starts at LTS 2.'
+                        : 'A living street or local road at 30 km/h or less starts at LTS 1 with one lane per direction and LTS 2 with more.'} Roundabouts do not receive this shortcut.</td></tr>
                       <tr><td className="px-3 py-2 font-semibold text-slate-200">Buffered painted lane</td><td className="px-3 py-2">LTS 2 at no more than 50 km/h and one lane per direction; LTS 3 at no more than 60 km/h and two lanes; otherwise LTS 4.</td></tr>
                       <tr><td className="px-3 py-2 font-semibold text-slate-200">Unbuffered painted lane</td><td className="px-3 py-2">LTS 2 at no more than 40 km/h and one lane per direction; LTS 3 at no more than 60 km/h and two lanes; otherwise LTS 4. Any mapped adjacent kerbside parking then adds one LTS level, capped at LTS 4.</td></tr>
                       <tr><td className="px-3 py-2 font-semibold text-slate-200">Shoulder</td><td className="px-3 py-2">LTS 2 at no more than 60 km/h and one lane per direction; LTS 3 at no more than 80 km/h; otherwise LTS 4.</td></tr>

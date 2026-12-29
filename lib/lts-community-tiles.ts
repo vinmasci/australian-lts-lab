@@ -5,10 +5,15 @@ import { fromVectorTileJs } from 'vt-pbf';
 import { applyHardSpeedRuleFloor, projectApprovedLts, isLtsVoteLevel, type LtsVoteLevel } from './lts-voting';
 import { hasReviewedMinimumOverride } from './lts-minimum-override';
 
-type ReviewedTileRatings = ReadonlyMap<string, LtsVoteLevel> & { minimumOverrides?: ReadonlySet<string> };
+type ReviewedTileRatings = ReadonlyMap<string, LtsVoteLevel> & {
+  minimumOverrides?: ReadonlySet<string>;
+  targets?: ReadonlyMap<string, LtsVoteLevel>;
+};
 
 export function tileApprovals(dataset: string, records: Array<Record<string, unknown>>) {
-  const ratings = Object.assign(new Map<string, LtsVoteLevel>(), { minimumOverrides: new Set<string>() });
+  const ratings = Object.assign(new Map<string, LtsVoteLevel>(), {
+    minimumOverrides: new Set<string>(), targets: new Map<string, LtsVoteLevel>(),
+  });
   for (const record of records) {
     if (record.dataset !== dataset || !isLtsVoteLevel(record.approvedLts)) continue;
     if (record.status && !['current', 'carried_forward'].includes(String(record.status))) continue;
@@ -19,6 +24,7 @@ export function tileApprovals(dataset: string, records: Array<Record<string, unk
       ratings.minimumOverrides.add(id[1]);
       continue;
     }
+    if (id[1] && isLtsVoteLevel(record.targetLts)) ratings.targets.set(id[1], record.targetLts);
     const segment = record.segment as { maxspeed?: number; currentLts?: number } | undefined;
     const base = Number(record.baseLts ?? segment?.currentLts ?? record.approvedLts);
     // Existing crossing votes were not baked into tiles. Add the explicit
@@ -76,7 +82,12 @@ export function applyTileApprovals(data: Uint8Array, ratings: ReviewedTileRating
     const base = Number(p.lts);
     if (!Number.isFinite(base)) return feature;
     const reviewedOverride = ratings.minimumOverrides?.has(String(p.osm_id)) === true;
-    const rate = (value: number) => reviewedOverride ? rating : applyHardSpeedRuleFloor(value, rating, speed);
+    // Recalculate once from the approved target when the new classifier supplies
+    // 1.5. Older records without a target retain their published result.
+    const target = ratings.targets?.get(String(p.osm_id));
+    const effective = base === 1.5 && target !== undefined && rating !== 4.5 && !reviewedOverride
+      ? projectApprovedLts(base, target, speed) : rating;
+    const rate = (value: number) => reviewedOverride ? rating : applyHardSpeedRuleFloor(value, effective, speed);
     const lts = rate(base);
     feature.properties = { ...feature.properties, base_lts: base, lts,
       lts_forward: rate(Number(p.lts_forward ?? base)),

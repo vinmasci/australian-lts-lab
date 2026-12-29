@@ -1,4 +1,4 @@
-import type { ReconciliationStatus, VoteSegment } from '@/lib/lts-voting';
+import { THIRTY_ZONE_CLASSIFIER, type ReconciliationStatus, type VoteSegment } from '@/lib/lts-voting';
 
 type Position = [number, number];
 
@@ -74,6 +74,19 @@ export function segmentMatch(previous: VoteSegment, current: VoteSegment): Segme
   if (!sameDirection) score -= 0.25;
   score = Math.max(0, Math.min(1, score));
 
+  // Keep an existing vote attached only when this is the known default change.
+  // A new speed, changed way, different direction or realignment still needs review.
+  if (sameIdentity && sameOsmWay && previous.dataset === current.dataset
+      && previous.featureKind === 'segment' && current.featureKind === 'segment'
+      && previous.direction === current.direction && geometry >= 0.95
+      && previous.currentLts === 1 && current.currentLts === 1.5
+      && previous.maxspeed === 30 && current.maxspeed === 30
+      && previous.highway === current.highway
+      && ['residential', 'unclassified', 'road', 'service', 'living_street'].includes(current.highway ?? '')
+      && previous.classifierVersion === 'au-lts-v0.6-rural-unsealed'
+      && current.classifierVersion === THIRTY_ZONE_CLASSIFIER) {
+    return { score, status: 'carried_forward', reason: 'Same 30 km/h street with the updated default.', materialChange: false };
+  }
   const materialChange = ltsChanged || geometry < 0.58 || !sameDirection;
   if (sameIdentity && !materialChange) {
     return { score, status: 'carried_forward', reason: 'Stable segment carried to a newer dataset snapshot.', materialChange };

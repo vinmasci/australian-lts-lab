@@ -97,8 +97,10 @@ export async function publishedCommunityApprovals(dataset: string): Promise<Arra
       if (typeof fields?.segment_id !== 'string' || !isLtsVoteLevel(fields.lts)) {
         throw new Error('Invalid published road rating.');
       }
-      // The overlay already contains the final LTS after speed and review rules.
+      // Preserve the original choice for updated 30 km/h tiles. A reviewed
+      // exception and a legacy record without a target keep the published score.
       return [{ dataset, segmentId: fields.segment_id, approvedLts: fields.lts,
+        targetLts: fields.minimum_rating_override ? undefined : fields.target_lts,
         status: fields.reconciliation_status, geometry: feature.geometry }];
     });
   }
