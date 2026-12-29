@@ -579,7 +579,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
   const [selectedStreetViewPoint, setSelectedStreetViewPoint] = useState<Coordinate | null>(null);
   const [osmFeatureDetails, setOsmFeatureDetails] = useState<OsmFeatureDetails | null>(null);
   const [osmFeatureError, setOsmFeatureError] = useState<{ osmId: string; message: string } | null>(null);
-  const [visibleLts, setVisibleLts] = useState<Set<number>>(new Set([1, 2, 3, 4, 4.5]));
+  const [visibleLts, setVisibleLts] = useState<Set<number>>(new Set(LTS_LEVELS));
   const [showCrossings, setShowCrossings] = useState(true);
   const [showLowConfidence, setShowLowConfidence] = useState(true);
   const [showMtbTrails, setShowMtbTrails] = useState(true);
@@ -1521,12 +1521,11 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
               {!workshopMode&&datasetKey==='victoria'&&<LgaFocusControl focus={lgaFocus} disabled={selectionSaving} onSelect={id=>{startupInteractionRef.current=true;clearRoadSelection();setMapPanelExpanded(false);lgaFocus.select(id);}} onFit={()=>{setMapPanelExpanded(false);lgaFocus.fit();}} />}
               <div className="lts-layer-heading"><span>Traffic stress</span><button type="button" onClick={() => setShowAbout(true)}>Colour guide <Info className="h-3.5 w-3.5" /></button></div>
               <div className="lts-stress-options">
-                {[1, 2, 3, 4, 4.5].map(level => <label key={level}>
+                {LTS_LEVELS.map(level => <label key={level}>
                   <input type="checkbox" checked={visibleLts.has(level)} onChange={() => setVisibleLts(previous => { const next = new Set(previous); if (next.has(level)) next.delete(level); else next.add(level); return next; })} />
                   <span className="lts-level-key" style={{ backgroundColor: LTS_COLOURS[level] }}>{level}</span>
                   <span>{LTS_LABELS[level]}</span>
                 </label>)}
-                <p className="lts-community-key"><span style={{ backgroundColor: LTS_VOTE_COLOURS[1.5] }} />1.5 · Quiet trafficable road</p>
               </div>
               {workshopMode?<><label className="lts-option-row"><span>Workshop crossing signs &amp; refuges</span><input type="checkbox" checked={showWorkshopCrossings} onChange={event=>{setShowWorkshopCrossings(event.target.checked);setShowCrossings(false);}} /></label><p className="lts-muted-note">Small dots when zoomed out; signs appear as you zoom into street detail.</p><div className="workshop-crossing-legend" aria-label="Workshop crossing legend">{Object.entries(WORKSHOP_CROSSING_STYLES).map(([kind,style])=><div key={kind}><span className="workshop-legend-sign" role="img" aria-label={style.title} style={{backgroundImage:`url(${ltsAppPath('/data/workshop/'+style.image)})`}} /><span className="workshop-legend-dot" style={{backgroundColor:style.color}} /><span>{style.title}</span></div>)}</div></>:<label className="lts-option-row"><span>Crossing points</span><input type="checkbox" checked={showCrossings} onChange={event=>setShowCrossings(event.target.checked)} /></label>}
               <label className="lts-option-row"><span>Satellite imagery</span><input type="checkbox" checked={satelliteEnabled} disabled={!MAPBOX_PUBLIC_TOKEN} onChange={event => setSatelliteEnabled(event.target.checked)} /></label>

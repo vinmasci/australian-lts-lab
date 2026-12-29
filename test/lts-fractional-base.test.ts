@@ -67,3 +67,10 @@ test('an updated street counts the latest vote per rider and keeps the decision 
   assert.equal(currentApprovalBase({ ...approval, segment: previous }), 1);
   assert.equal(currentApprovalBase({ ...approval, baseLts: 4 }), 4);
 });
+
+test('default map and display controls both include fractional base streets', () => {
+  const map = readFileSync(new URL('../app/components/LtsMap.tsx', import.meta.url), 'utf8');
+  assert.match(map, /const LTS_LEVELS = \[1, 1\.5,/);
+  assert.match(map, /visibleLts, setVisibleLts\].*new Set\(LTS_LEVELS\)/);
+  assert.match(map, /LTS_LEVELS\.map\(level => <label key=\{level\}>/);
+});
