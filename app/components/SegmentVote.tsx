@@ -324,7 +324,7 @@ export function SegmentVote({ segment, segments, onSavingChange, onPublished, on
         <div className="lts-vote-auth">
           <p className="text-xs font-bold text-white">Sign in to contribute</p>
           <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{temporary
-            ? 'Your saved sign-in is taking a while. You can use your usual AusBUG account here until you reload or close this tab.'
+            ? 'This sign-in lasts until you reload or close this tab.'
             : 'Use the same Apple, Google or email account you use with AusBUG.'}</p>
           {authMode === 'choice' ? (
             <div className="lts-auth-options">

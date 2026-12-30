@@ -26,22 +26,77 @@ const app = getApps().some((candidate) => candidate.name === APP_NAME)
       appId: '1:601003510442:web:a91daf9016922656a89ed3',
     }, APP_NAME);
 
-// Let Firebase prepare its popup iframe up front on Safari and mobile.
-// Fetching it after a click can outlast Safari's user activation window.
-export const ausbugAuth = initializeAuth(app, {
-  ...(typeof window !== 'undefined' ? { popupRedirectResolver: browserPopupRedirectResolver } : {}),
-  persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
-});
+// Only a client name is stored here. Firebase owns the account and credentials.
+// Once a fallback login succeeds, keep using its store even after sign-out so
+// an older IndexedDB session cannot reappear after a refresh.
+const CLIENT_KEY = 'ausbug.lts.auth-client';
+type BrowserClient = 'browser' | 'email';
+
+function preferredClient(): BrowserClient | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const value = window.localStorage.getItem(CLIENT_KEY);
+    return value === 'browser' || value === 'email' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function canSaveLocally() {
+  try {
+    const probe = CLIENT_KEY + '.probe';
+    window.localStorage.setItem(probe, '1');
+    window.localStorage.removeItem(probe);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const preferred = preferredClient();
+const memoryClients = new WeakSet<Auth>();
+const recoveryNames = new WeakMap<Auth, BrowserClient>();
+
+// Keep existing sessions on the original client. On Safari, a previous
+// successful recovery can now restore directly without waiting on IndexedDB.
+export const ausbugAuth = preferred
+  ? recoveryClient(preferred, true)
+  : initializeAuth(app, {
+      ...(typeof window !== 'undefined' ? { popupRedirectResolver: browserPopupRedirectResolver } : {}),
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+    });
 export const reviewAuth = ausbugAuth;
 
-// A separate, memory-only client avoids waiting on the same stalled storage
-// operation. It uses the same Firebase project and never replaces saved sessions.
-export function getTabAuth(preparePopup = true) {
-  const tabApp = initializeApp(app.options, APP_NAME + (preparePopup ? '-tab' : '-email'));
+export function isTemporaryAuth(auth: Auth) {
+  return memoryClients.has(auth);
+}
+
+export function rememberRecoveryClient(auth: Auth) {
+  const name = recoveryNames.get(auth);
+  if (!name) return;
+  try {
+    window.localStorage.setItem(CLIENT_KEY, name);
+  } catch {
+    memoryClients.add(auth);
+  }
+}
+
+export function getRecoveryAuth(preparePopup: boolean) {
+  // Never start a competing durable session while an existing recovery
+  // client is still restoring. Keep an in-memory escape hatch in that case.
+  return recoveryClient(preparePopup ? 'browser' : 'email', !preferred && canSaveLocally());
+}
+
+function recoveryClient(kind: BrowserClient, persist: boolean) {
+  const name = APP_NAME + (persist ? '-local-' : '-memory-') + kind;
+  const tabApp = initializeApp(app.options, name);
   const tabAuth = initializeAuth(tabApp, {
-    persistence: inMemoryPersistence,
-    ...(preparePopup ? { popupRedirectResolver: browserPopupRedirectResolver } : {}),
+    persistence: persist ? browserLocalPersistence : inMemoryPersistence,
+    // Prepare the provider window before the click so Safari allows it.
+    ...(kind === 'browser' ? { popupRedirectResolver: browserPopupRedirectResolver } : {}),
   });
+  if (!persist) memoryClients.add(tabAuth);
+  else recoveryNames.set(tabAuth, kind);
 
   // Firebase JS 12 still awaits IndexedDB for optional usage telemetry on
   // every request, even with in-memory auth. Omit that header on the isolated

@@ -24,7 +24,7 @@ function client() {
 function setup() {
   const saved = client();
   const tab = client();
-  const session = createContributionSession(saved.auth, () => tab.auth, 0);
+  const session = createContributionSession(saved.auth, () => tab.auth, { delayMs: 0 });
   session.subscribe(() => {});
   return { saved, tab, session };
 }
@@ -44,7 +44,7 @@ test('an unused fallback yields to the saved account, even after a delayed event
   await wait(5);
   assert.equal(session.getSnapshot().authReady, false);
   tab.deliver(null);
-  assert.equal(session.getSnapshot().temporary, true);
+  assert.equal(session.getSnapshot().auth, tab.auth);
   saved.deliver('saved');
   tab.deliver(null);
   assert.equal(session.getSnapshot().user?.uid, 'saved');
@@ -74,7 +74,7 @@ test('a stalled popup helper cannot block email or replace a chosen email sessio
   const saved = client();
   const popup = client();
   const email = client();
-  const session = createContributionSession(saved.auth, warm => warm ? popup.auth : email.auth, 0, 0);
+  const session = createContributionSession(saved.auth, warm => warm ? popup.auth : email.auth, { delayMs: 0, popupWaitMs: 0 });
   session.subscribe(() => {});
   await wait(0); // Saved session times out.
   await wait(0); // Popup preparation times out on the next turn.
@@ -86,4 +86,24 @@ test('a stalled popup helper cannot block email or replace a chosen email sessio
   email.deliver('chosen');
   assert.equal(session.getSnapshot().user?.uid, 'chosen');
   assert.equal(session.getSnapshot().auth, email.auth);
+});
+
+test('only a successful recovery login selects the store for later visits', async () => {
+  const saved = client();
+  const recovery = client();
+  const remembered: Auth[] = [];
+  const session = createContributionSession(saved.auth, () => recovery.auth, {
+    delayMs: 0,
+    rememberRecovery: auth => remembered.push(auth),
+  });
+  session.subscribe(() => {});
+  await wait(0);
+  recovery.deliver(null);
+  assert.equal(session.beginSignIn(recovery.auth), true);
+  saved.deliver('old');
+  recovery.deliver(null);
+  assert.deepEqual(remembered, []);
+  recovery.deliver('chosen');
+  recovery.deliver(null);
+  assert.deepEqual(remembered, [recovery.auth]);
 });

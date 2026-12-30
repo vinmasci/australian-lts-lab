@@ -4,13 +4,20 @@ type Session = {
   auth: Auth;
   user: User | null;
   authReady: boolean;
-  temporary: boolean;
 };
 
 // One session for all contribution panels, even when switching roads.
 // The saved session can recover until the rider chooses a sign-in method.
-export function createContributionSession(saved: Auth, getTabAuth: (preparePopup: boolean) => Auth, delayMs = 4000, popupWaitMs = 3000) {
-  const initial: Session = { auth: saved, user: null, authReady: false, temporary: false };
+export function createContributionSession(
+  saved: Auth,
+  getRecoveryAuth: (preparePopup: boolean) => Auth,
+  { delayMs = 4000, popupWaitMs = 3000, rememberRecovery }: {
+    delayMs?: number;
+    popupWaitMs?: number;
+    rememberRecovery?: (auth: Auth) => void;
+  } = {},
+) {
+  const initial: Session = { auth: saved, user: null, authReady: false };
   const listeners = new Set<() => void>();
   let current = initial;
   let started = false;
@@ -19,7 +26,10 @@ export function createContributionSession(saved: Auth, getTabAuth: (preparePopup
   let tabChosen = false;
 
   function publish(auth: Auth, user: User | null) {
-    current = { auth, user, authReady: true, temporary: auth !== saved };
+    // Only remember an explicitly chosen, successfully authenticated client.
+    // A cancelled popup or a late callback must not change the next login.
+    if (user && tabChosen && auth !== saved) rememberRecovery?.(auth);
+    current = { auth, user, authReady: true };
     listeners.forEach(listener => listener());
   }
 
@@ -27,14 +37,14 @@ export function createContributionSession(saved: Auth, getTabAuth: (preparePopup
     started = true;
     function offerTab() {
       if (current.authReady || stopTab) return;
-      const tab = getTabAuth(true);
+      const tab = getRecoveryAuth(true);
       // Keep email available even if a content blocker stalls the popup iframe.
       let expired = false;
       const fallback = setTimeout(() => {
         if (current.authReady) return;
         expired = true;
         stopTab?.();
-        const email = getTabAuth(false);
+        const email = getRecoveryAuth(false);
         stopTab = email.onAuthStateChanged(user => {
           if (!current.authReady || current.auth === email) publish(email, user);
         });
@@ -65,7 +75,7 @@ export function createContributionSession(saved: Auth, getTabAuth: (preparePopup
     beginSignIn(auth: Auth) {
       // Don't submit credentials to a different session if recovery raced a click.
       if (current.auth !== auth || !current.authReady || current.user) return false;
-      if (current.temporary) {
+      if (auth !== saved) {
         tabChosen = true;
         stopSaved?.();
       }

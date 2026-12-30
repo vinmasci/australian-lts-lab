@@ -2,11 +2,13 @@
 
 import { useSyncExternalStore } from 'react';
 import { createContributionSession } from '@/lib/contribution-session';
-import { ausbugAuth, getTabAuth } from '@/lib/firebase-review-client';
+import { ausbugAuth, getRecoveryAuth, isTemporaryAuth, rememberRecoveryClient } from '@/lib/firebase-review-client';
 
-const session = createContributionSession(ausbugAuth, getTabAuth);
+const session = createContributionSession(ausbugAuth, getRecoveryAuth, {
+  rememberRecovery: rememberRecoveryClient,
+});
 
 export function useContributionSession() {
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getServerSnapshot);
-  return { ...state, beginSignIn: () => session.beginSignIn(state.auth) };
+  return { ...state, temporary: isTemporaryAuth(state.auth), beginSignIn: () => session.beginSignIn(state.auth) };
 }
