@@ -20,7 +20,7 @@ function fitLga(map: LtsMap, feature: LgaFeature, duration: number) {
   const b = lgaBounds(feature);
   map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: { top: 60, right: 45, left: 45, bottom: 50 }, maxZoom: 14, duration });
 }
-export function useLgaFocus(map: LtsMap | null, enabled: boolean, ready: boolean) {
+export function useLgaFocus(map: LtsMap | null, enabled: boolean, ready: boolean, controlsOpen = true) {
   const [data, setData] = useState<LgaCollection | null>(null);
   const [selected, setSelected] = useState<LgaFeature | null>(null);
   const [error, setError] = useState('');
@@ -32,6 +32,7 @@ export function useLgaFocus(map: LtsMap | null, enabled: boolean, ready: boolean
       previousEnabled.current = enabled; return;
     }
     previousEnabled.current = enabled;
+    if (!controlsOpen && !new URLSearchParams(window.location.search).has('lga')) return;
     loadLgas().then(result => {
       if (disposed) return;
       setData(result);
@@ -40,7 +41,7 @@ export function useLgaFocus(map: LtsMap | null, enabled: boolean, ready: boolean
       setError(requested && !match ? 'That council was not found. Choose a Victorian council below.' : '');
     }).catch(cause => { if (!disposed) setError(cause instanceof Error ? cause.message : 'Council boundaries could not load.'); });
     return () => { disposed = true; };
-  }, [enabled]);
+  }, [enabled, controlsOpen]);
   useEffect(() => {
     if (!map || !enabled || !ready) return;
     const empty = { type: 'FeatureCollection' as const, features: [] };

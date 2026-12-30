@@ -4,8 +4,11 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl';
 import { MapMouseEvent, MapGeoJSONFeature, addProtocol, removeProtocol } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { ArrowLeft, ChevronDown, ChevronUp, ExternalLink, Info, Layers3, Loader2, LocateFixed, MapPin, Route as RouteIcon, Search, X } from 'lucide-react';
-import { Protocol } from 'pmtiles';
+import { ExternalLink, Info, Layers3, Loader2, LocateFixed, MapPin, Search, X } from 'lucide-react';
+import { nationalTiles, regionAt, watchCoverage } from '@/lib/national-map';
+import { Minus, Plus, Navigation, Ellipsis, UsersRound } from 'lucide-react';
+import './explorer.css';
+import { closestRoads } from '@/lib/map-picking';
 import { RoutePlanner } from '@/app/components/RoutePlanner';
 import { LgaFocusControl, useLgaFocus } from './LgaFocus';
 import { pointInLga, type LgaFeature } from '@/lib/lga-focus';
@@ -18,7 +21,7 @@ import { MAX_SELECTED_SEGMENTS, toggleSegment } from '@/lib/lts-multi-select';
 import { CommunityActivity } from '@/app/components/CommunityActivity';
 import { ltsAppPath } from '@/lib/client-path';
 import dynamic from 'next/dynamic';
-import { WORKSHOP_CROSSING_STYLES, workshopMapViewUrl, workshopViewUrl, type WorkshopMapView } from '@/lib/workshop-sections';
+import { WORKSHOP_CROSSING_STYLES, workshopMapViewUrl } from '@/lib/workshop-sections';
 const WorkshopSections = dynamic(()=>import('@/app/components/WorkshopSections').then(module=>module.WorkshopSections),{ssr:false});
 import type { DismountReportSegment } from '@/lib/dismount-reporting';
 import { googleStreetViewUrl } from '@/lib/google-maps';
@@ -28,7 +31,6 @@ import { assessBikeAccess, orderedOsmTags, type OsmFeatureDetails } from '@/lib/
 import type { LtsRelease } from '@/lib/lts-release';
 
 
-const DATASET_VERSION = 'au-lts-v0.5-council-traffic';
 interface PlaceSearchResult {
   id: string;
   name: string;
@@ -53,64 +55,48 @@ const DATASETS = {
   victoria: {
     label: 'Victoria',
     title: 'AusBUG LTS Map · Victoria',
-    dataUrl: process.env.NEXT_PUBLIC_VICTORIA_PMTILES_URL || 'https://storage.googleapis.com/cyaroutes.firebasestorage.app/public/lts/victoria-lts-5a1325e7.pmtiles',
-    metadataUrl: `/data/lts/victoria-lts-metadata.json?v=${DATASET_VERSION}`,
     center: [144.9631, -37.8136] as [number, number],
     zoom: 12,
   },
   nsw: {
     label: 'New South Wales',
     title: 'AusBUG LTS Map · NSW',
-    dataUrl: process.env.NEXT_PUBLIC_NSW_PMTILES_URL || 'https://storage.googleapis.com/cyaroutes.firebasestorage.app/public/lts/nsw-lts-d4fdc970.pmtiles',
-    metadataUrl: `/data/lts/nsw-lts-metadata.json?v=${DATASET_VERSION}`,
     center: [151.2093, -33.8688] as [number, number],
     zoom: 12,
   },
   queensland: {
     label: 'Queensland',
     title: 'AusBUG LTS Map · Queensland',
-    dataUrl: process.env.NEXT_PUBLIC_QUEENSLAND_PMTILES_URL || 'https://storage.googleapis.com/cyaroutes.firebasestorage.app/public/lts/queensland-lts-c0dd9f26.pmtiles',
-    metadataUrl: `/data/lts/queensland-lts-metadata.json?v=${DATASET_VERSION}`,
     center: [153.03, -27.47] as [number, number],
     zoom: 12,
   },
   western_australia: {
     label: 'Western Australia',
     title: 'AusBUG LTS Map · Western Australia',
-    dataUrl: process.env.NEXT_PUBLIC_WA_PMTILES_URL || 'https://storage.googleapis.com/cyaroutes.firebasestorage.app/public/lts/western-australia-lts-64573cc9.pmtiles',
-    metadataUrl: `/data/lts/western-australia-lts-metadata.json?v=${DATASET_VERSION}`,
     center: [115.86, -31.95] as [number, number],
     zoom: 12,
   },
   south_australia: {
     label: 'South Australia',
     title: 'AusBUG LTS Map · South Australia',
-    dataUrl: process.env.NEXT_PUBLIC_SA_PMTILES_URL || 'https://storage.googleapis.com/cyaroutes.firebasestorage.app/public/lts/south-australia-lts-d579551c.pmtiles',
-    metadataUrl: `/data/lts/south-australia-lts-metadata.json?v=${DATASET_VERSION}`,
     center: [138.60, -34.93] as [number, number],
     zoom: 12,
   },
   act: {
     label: 'Australian Capital Territory',
     title: 'AusBUG LTS Map · ACT',
-    dataUrl: process.env.NEXT_PUBLIC_ACT_PMTILES_URL || 'https://storage.googleapis.com/cyaroutes.firebasestorage.app/public/lts/act-lts-166671dc.pmtiles',
-    metadataUrl: `/data/lts/act-lts-metadata.json?v=${DATASET_VERSION}-166671dc`,
     center: [149.13, -35.28] as [number, number],
     zoom: 12,
   },
   tasmania: {
     label: 'Tasmania',
     title: 'AusBUG LTS Map · Tasmania',
-    dataUrl: process.env.NEXT_PUBLIC_TASMANIA_PMTILES_URL || 'https://storage.googleapis.com/cyaroutes.firebasestorage.app/public/lts/tasmania-lts-ee99da23.pmtiles',
-    metadataUrl: `/data/lts/tasmania-lts-metadata.json?v=${DATASET_VERSION}`,
     center: [147.33, -42.88] as [number, number],
     zoom: 12,
   },
   northern_territory: {
     label: 'Northern Territory',
     title: 'AusBUG LTS Map · Northern Territory',
-    dataUrl: process.env.NEXT_PUBLIC_NT_PMTILES_URL || 'https://storage.googleapis.com/cyaroutes.firebasestorage.app/public/lts/northern-territory-lts-e6f8e235.pmtiles',
-    metadataUrl: `/data/lts/northern-territory-lts-metadata.json?v=${DATASET_VERSION}`,
     center: [130.85, -12.46] as [number, number],
     zoom: 12,
   },
@@ -561,11 +547,8 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
   const placeSearchRequestIdRef = useRef(0);
   const satelliteEnabledRef = useRef(false);
   const satelliteOpacityRef = useRef(0.55);
-  const metadataRef = useRef<LtsMetadata | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [mapLoading, setMapLoading] = useState(true);
-  const [metadata, setMetadata] = useState<LtsMetadata | null>(null);
-  const hasRuralUnsealedRule = metadata?.classifier_version.includes('rural-unsealed') ?? false;
   const [selected, setSelected] = useState<FeatureProperties | null>(null);
   const [selectedVoteSegment, setSelectedVoteSegment] = useState<VoteSegment | null>(null);
   const selectionRef = useRef<{ segment: VoteSegment; feature: MapGeoJSONFeature }[]>([]);
@@ -594,6 +577,8 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
   const moreMenuRef = useRef<HTMLDetailsElement>(null);
   const [contributionExpanded, setContributionExpanded] = useState(false);
   const [mapPanelExpanded, setMapPanelExpanded] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
+  const activityTab = useRef<HTMLButtonElement>(null);
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [routePanelOpen, setRoutePanelOpen] = useState(false);
   const routeModeRef = useRef(false);
@@ -604,39 +589,41 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
   const [placeSearchError, setPlaceSearchError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
+  const coverage = useRef<ReturnType<typeof watchCoverage> | null>(null);
   const [datasetKey, setDatasetKey] = useState<DatasetKey>('victoria');
-  const lgaFocus=useLgaFocus(workshopMap,!workshopMode&&datasetKey==='victoria',!mapLoading);
+  const [publishedRelease, setPublishedRelease] = useState<LtsRelease | null>(null);
+  const lgaFocus=useLgaFocus(workshopMap,!!workshopMap&&!workshopMode&&datasetKey==='victoria',!mapLoading,mapPanelExpanded);
   const lgaFocusRef=useRef<LgaFeature|null>(null);
   useEffect(()=>{lgaFocusRef.current=lgaFocus.selected;},[lgaFocus.selected]);
+  const startupViewRef = useRef<{center: [number, number]; zoom?: number} | null>(null);
   const startupInteractionRef = useRef(workshopMode);
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search);
     if(params.has('lga'))startupInteractionRef.current=true;
+    const view = params.get('view')?.split(',').map(Number);
+    if (view?.length === 3 && view.every(Number.isFinite) && view[0]>=110 && view[0]<=161 && view[1]>=-46 && view[1]<=-8) {
+      startupInteractionRef.current = true;
+      startupViewRef.current = {center:[view[0],view[1]], zoom:Math.min(19, Math.max(3, view[2]))};
+    }
     if(WORKSHOP_ENABLED&&!workshopMode&&(params.get('workshop')==='1'||params.has('section'))){
       const target=new URL(workshopMapViewUrl(window.location.href,true));params.delete('workshop');target.search=params.toString();window.location.replace(target.href);
     }
   },[workshopMode]);
-  const startupViewRef = useRef<{ dataset: DatasetKey; center: [number, number]; zoom?: number } | null>(null);
-  const [publishedRelease, setPublishedRelease] = useState<LtsRelease | null>(null);
-  const releaseDataset = publishedRelease?.datasets[datasetKey];
-  const activeDataset = releaseDataset ? {
-    ...DATASETS[datasetKey], dataUrl: releaseDataset.archive_url, metadataUrl: releaseDataset.metadata_url,
-  } : DATASETS[datasetKey];
-
+  const activeDataset = DATASETS[datasetKey];
+  const metadata = publishedRelease?.datasets[datasetKey].metadata as unknown as LtsMetadata | undefined;
   useEffect(() => {
     const abort = new AbortController();
     fetch(ltsAppPath('/api/lts-release'), { cache: 'no-store', signal: abort.signal })
       .then(response => response.ok ? response.json() : null)
-      .then(setPublishedRelease)
-      .catch(error => { if (!abort.signal.aborted) console.error('[LTS release]', error); });
+      .then(release => { if (!release) throw Error('No map release'); if (!abort.signal.aborted) setPublishedRelease(release); })
+      .catch(() => { if (!abort.signal.aborted) { setMapLoading(false); setMapError('Could not load the map. Please reload to try again.'); } });
     return () => abort.abort();
   }, []);
+  const hasRuralUnsealedRule = metadata?.classifier_version.includes('rural-unsealed') ?? false;
   const stateSourceCopy = STATE_SOURCE_COPY[datasetKey];
-  useEffect(() => {
-    metadataRef.current = metadata;
-  }, [metadata]);
 
   useEffect(() => {
+    if (startupInteractionRef.current) return;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 4000);
     // Contact our own map host directly: the ausbug.app proxy otherwise locates
@@ -652,62 +639,42 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
         const dataset = hint.dataset as DatasetKey;
         const center = hint.center && hint.center.length === 2 && hint.center.every(Number.isFinite)
           ? hint.center : DATASETS[dataset].center;
-        startupViewRef.current = { dataset, center };
-        if (dataset === 'victoria') {
-          mapRef.current?.jumpTo({ center, zoom: 12 });
-          startupViewRef.current = null;
-        } else {
-          setMapLoading(true);
-          setDatasetKey(dataset);
-        }
+        startupViewRef.current = { center };
+        mapRef.current?.jumpTo({center, zoom:12});
+        setDatasetKey(dataset);
       })
       .catch(() => { /* Keep the city fallback; location must never block the map. */ })
       .finally(() => window.clearTimeout(timeout));
     return () => { controller.abort(); window.clearTimeout(timeout); };
   }, []);
 
-  const refreshApprovedOverlay = useCallback(async () => {
-    const params = new URLSearchParams({ dataset: datasetKey, approved: '1' });
-    const response = await fetch(ltsAppPath(`/api/lts-votes?${params}`), { cache: 'no-store' });
-    if (!response.ok) throw new Error(`Published segments returned ${response.status}`);
-    const approved = await response.json() as GeoJSON.FeatureCollection;
-    (mapRef.current?.getSource('lts-approved') as maplibregl.GeoJSONSource | undefined)?.setData(approved);
-  }, [datasetKey]);
-
-  useEffect(() => {
-    const abort = new AbortController();
-    fetch(ltsAppPath(activeDataset.metadataUrl), { cache: 'no-store', signal: abort.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error(`Metadata returned ${response.status}`);
-        return response.json();
-      })
-      .then(setMetadata)
-      .catch((error) => { if (!abort.signal.aborted) setMapError(`LTS metadata is unavailable: ${error.message}`); });
-    return () => abort.abort();
-  }, [activeDataset.metadataUrl]);
+  const refreshApprovedOverlay = useCallback(async () => { await coverage.current?.refresh(); }, []);
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
-    const protocol = new Protocol();
-    addProtocol('pmtiles', protocol.tile);
-
+    if (!publishedRelease) return;
+    addProtocol('ausbug', nationalTiles(publishedRelease));
+    const start = startupViewRef.current;
     const map = new maplibregl.Map({
         container: mapContainerRef.current,
         style: BASEMAP_STYLE,
         boxZoom: false,
-        center: startupViewRef.current?.dataset === datasetKey ? startupViewRef.current.center : activeDataset.center,
-        zoom: startupViewRef.current?.dataset === datasetKey ? (startupViewRef.current.zoom ?? activeDataset.zoom) : activeDataset.zoom,
+        center: start?.center ?? DATASETS.victoria.center,
+        zoom: start?.zoom ?? DATASETS.victoria.zoom,
+        maxPitch: 0, dragRotate: false, renderWorldCopies: false,
+        fadeDuration: 120,
       });
+      map.touchZoomRotate.disableRotation();
       mapRef.current = map;
       const resizeObserver = new ResizeObserver(() => map.resize());
       resizeObserver.observe(mapContainerRef.current);
-      startupViewRef.current = null;
-      map.addControl(new maplibregl.NavigationControl({ showZoom: window.innerWidth >= 768 }), 'top-right');
+
+
 
       map.on('error', (event) => {
         const message = event.error?.message || '';
         console.error('[Australian LTS map]', message, event.error);
-        if (message.includes(activeDataset.dataUrl) || message.includes('pmtile')) {
+        if (message.includes('ausbug://') || message.includes('pmtile')) {
           setMapLoading(false);
           setMapError(`The LTS tile archive could not be loaded: ${message}`);
         }
@@ -717,7 +684,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
         simplifyBaseMap(map);
         map.addSource('lts-network', {
           type: 'vector',
-          url: `pmtiles://${ltsAppPath(activeDataset.dataUrl)}`,
+          tiles: ['ausbug://tiles/{z}/{x}/{y}'], bounds:[110,-45,161,-8], minzoom:7, maxzoom:16,
         });
         map.addSource('lts-approved', { type: 'geojson', data: emptyFeatureCollection() });
         map.addSource('lts-selected', { type: 'geojson', data: selectedGeoJson() });
@@ -838,7 +805,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
           type: 'line',
           source: 'lts-network',
           'source-layer': 'lts',
-          filter: unverifiedTrailFilter(datasetKey === 'act'),
+          filter: unverifiedTrailFilter(false),
           minzoom: 11,
           layout: { 'line-cap': 'round', 'line-join': 'round' },
           paint: {
@@ -852,7 +819,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
           type: 'line',
           source: 'lts-network',
           'source-layer': 'lts',
-          filter: unverifiedTrailFilter(datasetKey === 'act'),
+          filter: unverifiedTrailFilter(false),
           minzoom: 11,
           layout: { 'line-cap': 'butt', 'line-join': 'round' },
           paint: {
@@ -1012,16 +979,28 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
             [event.point.x - 7, event.point.y - 7],
             [event.point.x + 7, event.point.y + 7],
           ], { layers }) : [];
-          const candidates = [...exactHits, ...nearbyHits];
-          let feature = extending
-            ? candidates.find((candidate) => voteSegmentFromFeature(candidate, datasetKey, metadataRef.current) !== null)
-            : exactHits[0] ?? nearbyHits[0];
-          let segment = feature ? voteSegmentFromFeature(feature, datasetKey, metadataRef.current) : null;
+          const candidates = closestRoads([...exactHits, ...nearbyHits],event.point,coords=>map.project(coords));
+          const crossing = exactHits.find(hit=>hit.geometry.type==='Point');
+          const owner = (part: Pick<MapGeoJSONFeature, "properties">) => {
+            const source = String(part.properties?.ausbug_dataset ?? '');
+            if (Object.hasOwn(DATASETS, source)) return source as DatasetKey;
+            return regionAt(event.lngLat.lng, event.lngLat.lat);
+          };
+          const asVote = (part: MapGeoJSONFeature) => {
+            const dataset = owner(part);
+            return dataset ? voteSegmentFromFeature(part, dataset, publishedRelease.datasets[dataset].metadata as unknown as LtsMetadata) : null;
+          };
+          let feature = extending ? candidates.find(candidate => asVote(candidate)) : crossing ?? candidates[0];
+          let segment = feature ? asVote(feature) : null;
           if (feature && segment) {
             // Vector tiles clip the same OSM way into multiple features. Gather
             // every loaded fragment, not just the one under the pointer.
-            const parts = map.querySourceFeatures('lts-network', { sourceLayer: 'lts' })
-              .filter((part) => voteSegmentFromFeature(part, datasetKey, metadataRef.current)?.segmentId === segment!.segmentId);
+            const selectedRoad = segment;
+            const parts = map.querySourceFeatures('lts-network', {
+              sourceLayer: 'lts',
+              ...(segment.osmId ? { filter: ['==', ['to-string', ['get','osm_id']], segment.osmId] as maplibregl.FilterSpecification } : {}),
+            }).filter((part) => owner(part) === selectedRoad.dataset
+              && voteSegmentFromFeature(part, selectedRoad.dataset)?.segmentId === selectedRoad.segmentId);
             const lines = parts.flatMap((part) => part.geometry.type === 'LineString' ? [part.geometry.coordinates]
               : part.geometry.type === 'MultiLineString' ? part.geometry.coordinates : []);
             if (lines.length) {
@@ -1040,7 +1019,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
           setVoteSelection(selectionRef.current.map((entry) => entry.segment));
           const selectedSegment = selectionRef.current[0]?.segment;
           const published = feature && map.queryRenderedFeatures(event.point, { layers: ['lts-approved-line'] })
-            .find(part => part.properties?.segment_id === selectedSegment?.segmentId)?.properties;
+            .find(part => part.properties?.ausbug_dataset === selectedSegment?.dataset && part.properties?.segment_id === selectedSegment?.segmentId)?.properties;
           // The web map draws the published layer over raw PMTiles. Keep the
           // vote input at 1.5 even when the selected road displays a different score.
           const roadRating = selectedSegment?.currentLts === 1.5 && !published?.path_only
@@ -1052,12 +1031,14 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
               ...(feature.properties.lts_backward != null ? { lts_backward: roadRating } : {}) } : {}),
           } as FeatureProperties : null);
           setSelectedVoteSegment(selectionRef.current[0]?.segment ?? null);
+          if (feature) { setSearchExpanded(false); setActivityOpen(false); }
           if (feature) {
             setMapPanelExpanded(false);
             setSearchExpanded(false); setRoutePanelOpen(false);
             if (!extending) setContributionExpanded(false);
           }
-          setSelectedDismountSegment(feature ? dismountReportSegmentFromFeature(feature, datasetKey, metadataRef.current) : null);
+          const dataset = feature && owner(feature);
+          setSelectedDismountSegment(feature && dataset ? dismountReportSegmentFromFeature(feature, dataset, publishedRelease.datasets[dataset].metadata as unknown as LtsMetadata) : null);
           setSelectedStreetViewPoint(feature ? [event.lngLat.lng, event.lngLat.lat] : null);
           (map.getSource('lts-selected') as maplibregl.GeoJSONSource)
             .setData(selectionRef.current.length ? {
@@ -1065,17 +1046,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
               features: selectionRef.current.flatMap((entry) => selectedGeoJson(entry.feature).features),
             } : selectedGeoJson(feature));
         });
-        const approvedParams = new URLSearchParams({ dataset: datasetKey, approved: '1' });
-        fetch(ltsAppPath(`/api/lts-votes?${approvedParams}`), { cache: 'no-store' })
-          .then((response) => {
-            if (!response.ok) throw new Error(`Approved segments returned ${response.status}`);
-            return response.json();
-          })
-          .then((approved: GeoJSON.FeatureCollection) => {
-            if (mapRef.current !== map) return;
-            (map.getSource('lts-approved') as maplibregl.GeoJSONSource | undefined)?.setData(approved);
-          })
-          .catch((error) => console.warn('[LTS approved overlay]', error));
+        coverage.current = watchCoverage(map, setDatasetKey);
         syncSatelliteOverlay(map, satelliteEnabledRef.current, satelliteOpacityRef.current);
         setWorkshopMap(map);
         setMapLoading(false);
@@ -1087,11 +1058,13 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
       searchMarkerRef.current = null;
       locationMarkerRef.current?.remove();
       locationMarkerRef.current = null;
+      coverage.current?.stop();
+      coverage.current = null;
       mapRef.current?.remove();
       mapRef.current = null;
-      removeProtocol('pmtiles');
+      removeProtocol('ausbug');
     };
-  }, [activeDataset.center, activeDataset.dataUrl, activeDataset.zoom, datasetKey]);
+  }, [publishedRelease]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1310,7 +1283,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
     const map = mapRef.current;
     if (!map) return;
     searchMarkerRef.current?.remove();
-    searchMarkerRef.current = new maplibregl.Marker({ color: '#ec4899' })
+    searchMarkerRef.current = new maplibregl.Marker({ color: '#17343a' })
       .setLngLat([place.longitude, place.latitude])
       .addTo(map);
     if (place.bounds) {
@@ -1354,12 +1327,52 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
           3: 'Finding your location timed out.',
         };
         setLocationError(messages[error.code] || 'Your current location could not be found.');
-        setSearchExpanded(true);
+        clearRoadSelection(); setRoutePanelOpen(false); setMapPanelExpanded(false); setActivityOpen(false); setSearchExpanded(true);
         setLocating(false);
       },
       { enableHighAccuracy: true, timeout: 12_000, maximumAge: 30_000 },
     );
   };
+
+  // Mobile keyboards can resize the visual viewport without changing 100dvh.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const root = mapContainerRef.current?.parentElement;
+    if (!viewport || !root || (!searchExpanded && !selected)) return;
+    const resize = () => {
+      const reduced = window.innerHeight - viewport.height > 100 && viewport.scale === 1;
+      root.toggleAttribute('data-keyboard', reduced);
+      root.style.setProperty('--available', viewport.height + 'px');
+      root.style.setProperty('--viewport-offset', viewport.offsetTop + 'px');
+    };
+    resize();
+    viewport.addEventListener('resize',resize);
+    viewport.addEventListener('scroll',resize);
+    return () => {
+      viewport.removeEventListener('resize',resize);
+      viewport.removeEventListener('scroll',resize);
+      root.removeAttribute('data-keyboard');
+      root.style.removeProperty('--available');
+      root.style.removeProperty('--viewport-offset');
+    };
+  }, [searchExpanded, selected]);
+
+  // Measure the natural content, never the animated frame. This keeps focus,
+  // map padding and scroll positions independent of the reveal.
+  const sheetContent = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const content = sheetContent.current;
+    const frame = content?.parentElement;
+    if (!content || !frame || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => {
+      frame.style.height = entry.contentRect.height + 'px';
+    });
+    observer.observe(content);
+    return () => {
+      observer.disconnect();
+      frame.style.removeProperty('height');
+    };
+  }, []);
 
   const sidebarOpen = routePanelOpen || mapPanelExpanded || Boolean(selected && (selectedLts || selectedIsDismount || propertyIsTrue(selected.is_mtb)));
 
@@ -1371,8 +1384,14 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
       if (sidebarOpen && selectedStreetViewPoint && !multiSelectRef.current) {
         const point = map.project(selectedStreetViewPoint);
         const canvas = map.getCanvas();
-        if (point.x < 32 || point.x > canvas.clientWidth - 32 || point.y < 32 || point.y > canvas.clientHeight - 32) {
-          map.easeTo({ center: selectedStreetViewPoint, duration: 200 });
+        const panel = mapContainerRef.current?.parentElement?.querySelector('.lts-road-panel')?.getBoundingClientRect();
+        const side = window.matchMedia('(min-width:768px), (orientation:landscape) and (min-width:540px)').matches;
+        const top = !side && panel ? panel.bottom + 24 : 32;
+        const bottom = canvas.clientHeight - 48;
+        const left = (side && panel ? panel.right : 0) + 24;
+        const right = canvas.clientWidth - 66;
+        if (point.x < left || point.x > right || point.y < top || point.y > bottom) {
+          map.easeTo({ center: selectedStreetViewPoint, offset: [(left+right-canvas.clientWidth)/2,(top+bottom-canvas.clientHeight)/2], duration: 200 });
         }
       }
     });
@@ -1380,7 +1399,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
   }, [sidebarOpen, selectedStreetViewPoint]);
 
   return (
-    <main className={`lts-app ${sidebarOpen ? 'lts-sidebar-open' : ''} ${routePanelOpen ? 'lts-routing-open' : ''} relative h-[100dvh] overflow-hidden bg-slate-950 text-white`} onPointerDownCapture={(event) => { startupInteractionRef.current = true; if (moreMenuRef.current && !moreMenuRef.current.contains(event.target as Node)) moreMenuRef.current.open = false; }} onWheelCapture={() => { startupInteractionRef.current = true; }} onKeyDownCapture={() => { startupInteractionRef.current = true; }}>
+    <main className={`lts-app explorer ${sidebarOpen ? 'lts-sidebar-open' : ''} ${routePanelOpen ? 'lts-routing-open' : ''} relative h-[100dvh] overflow-hidden bg-slate-950 text-white`} onPointerDownCapture={(event) => { startupInteractionRef.current = true; if (moreMenuRef.current && !moreMenuRef.current.contains(event.target as Node)) moreMenuRef.current.open = false; }} onWheelCapture={() => { startupInteractionRef.current = true; }} onKeyDownCapture={() => { startupInteractionRef.current = true; }}>
       <div ref={mapContainerRef} className="lts-map-canvas" />
       {workshopMode&&<StreetViewControl map={mapLoading?null:workshopMap} disabled={selectionSaving}/>}
       {workshopMode&&datasetKey==='victoria'&&!mapLoading&&<WorkshopSections map={workshopMap} enabled ready={!mapLoading} crossings={showWorkshopCrossings} routeMode={routePanelOpen} saving={selectionSaving} controlsOpen={sidebarOpen} onAreaChange={clearRoadSelection} />}
@@ -1391,6 +1410,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
           <button type="button" aria-label="Dismiss save confirmation" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border" onClick={() => setSaveNotice(null)}><X className="h-4 w-4" /></button>
         </div>
       )}
+      {!publishedRelease && mapError && <p className="explorer-error" role="alert">{mapError}</p>}
       {mapLoading && (
         <div className="lts-loading pointer-events-none absolute inset-0 z-[5] flex items-center justify-center bg-slate-950/45">
           <div className="lts-loading-panel flex items-center gap-3 rounded-xl border border-white/10 bg-slate-950/90 px-5 py-4 text-sm font-semibold text-slate-100 shadow-2xl">
@@ -1411,100 +1431,78 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
         </div>
       )}
 
-      <header className="lts-surface mobile-map-header lts-open-header absolute left-3 right-3 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-slate-950/95 px-3 py-2 shadow-2xl md:left-4 md:right-4 md:flex-nowrap md:gap-3 md:px-4">
-        <a className="lts-home-logo shrink-0" href="https://ausbug.app/" aria-label="AusBUG home" aria-disabled={selectionSaving} onClick={event=>{if(selectionSaving)event.preventDefault();}}><img src={process.env.NODE_ENV === 'production' ? 'https://australian-lts-lab.vercel.app/ausbug-logo-transparent.png' : '/ausbug-logo-transparent.png'} alt="AusBUG" width={40} height={40} className="h-10 w-10 object-contain" /></a>
-        <div className="lts-brand-copy min-w-0 flex-1">
-          <a className="lts-home-link" href="https://ausbug.app/" aria-disabled={selectionSaving} onClick={event=>{if(selectionSaving)event.preventDefault();}}><ArrowLeft size={12} aria-hidden="true" />Back to AusBUG</a>
-          <h1 className="truncate text-sm font-bold md:text-base" title={activeDataset.title}>{workshopMode?'Classic workshop map':'Traffic stress map'}</h1>
-        </div>
-        {WORKSHOP_ENABLED&&workshopMode&&<>
-        <select aria-label="Map view" className="workshop-map-view" disabled={selectionSaving} value="classic" onChange={event=>{window.location.href=workshopViewUrl(window.location.href,event.target.value as WorkshopMapView);}}><option value="standard">Standard LTS map</option><option value="workshop">Workshop map</option><option value="classic">Classic workshop map</option></select>
-        </>}
-        <select
-          hidden={workshopMode}
-          value={datasetKey}
-          onChange={(event) => {
-            if (selectionSavingRef.current) return;
-            multiSelectRef.current = false;
-            setMultiSelect(false);
-            setMapLoading(true);
-            setMetadata(null);
-            metadataRef.current = null;
-            setMapError(null);
-            setDatasetKey(event.target.value as DatasetKey);
-            setShowActAccessOnlyTrails(false);
-            setMapPanelExpanded(false);
-            setSearchExpanded(false); setRoutePanelOpen(false);
-            setSelected(null);
-            selectionRef.current = [];
-            setVoteSelection([]);
-            setSelectedVoteSegment(null);
-            setSelectedDismountSegment(null);
-            setSelectedStreetViewPoint(null);
-            setPlaceResults([]);
-            setPlaceSearchError(null);
-            setLocationError(null);
-          }}
-          aria-label="LTS dataset"
-          className="lts-region rounded-lg border border-white/10 bg-slate-900 px-2.5 py-2 text-xs font-semibold text-slate-100 md:ml-auto"
-        >
-          {Object.entries(DATASETS).map(([key, dataset]) => <option key={key} value={key}>{dataset.label}</option>)}
-        </select>
+      <header className="explorer-brand">
+        <a href="https://ausbug.app/" aria-label="AusBUG home">
+          <div className="ausbug-wordmark">
+            <h1>AusBUG</h1>
+            <div className="ausbug-stripes" aria-hidden="true">
+              <i /><i /><i /><i /><i /><i />
+            </div>
+          </div>
+          <span>Bike traffic stress map</span>
+        </a>
+      </header>
+      <div className="explorer-tools" role="group" aria-label="Map controls">
+        <button onClick={()=>mapRef.current?.zoomIn()} aria-label="Zoom in" title="Zoom in"><Plus/></button>
+        <button onClick={()=>mapRef.current?.zoomOut()} aria-label="Zoom out" title="Zoom out"><Minus/></button>
+        <button type="button" onClick={findCurrentLocation} disabled={locating} aria-label="Find my location" title="Find my location">{locating ? <Loader2 className="animate-spin"/> : <LocateFixed/>}</button>
+        <button type="button" aria-expanded={mapPanelExpanded} title="Map display" aria-label="Map display" disabled={selectionSaving} onClick={() => { clearRoadSelection(); setActivityOpen(false); setMapPanelExpanded(!mapPanelExpanded); setSearchExpanded(false); setRoutePanelOpen(false); }}><Layers3/></button>
         <details ref={moreMenuRef} className="lts-more" onKeyDown={(event) => { if (event.key === 'Escape' && !(event.target as HTMLElement).closest('dialog')) { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); } }}>
-          <summary>More <ChevronDown className="h-3.5 w-3.5" /></summary>
+          <summary aria-label="More options" title="More options"><Ellipsis/></summary>
           <div className="lts-more-menu">
             {WORKSHOP_ENABLED&&!workshopMode&&<label className="workshop-map-menu-label">Map view<select aria-label="Map view" className="workshop-map-view" disabled={selectionSaving} value="standard" onChange={event=>{window.location.href=workshopMapViewUrl(window.location.href,event.target.value==='workshop');}}><option value="standard">Standard LTS map</option><option value="workshop">Workshop map</option></select></label>}
         <button type="button" onClick={() => { if (moreMenuRef.current) { moreMenuRef.current.open = false; moreMenuRef.current.querySelector('summary')?.focus(); } setShowAbout(true); }} aria-haspopup="dialog"><Info className="h-4 w-4" /> Map guide &amp; scoring</button>
-        <CommunityActivity labelled onShowRoad={(dataset, center) => {
-          if (selectionSavingRef.current) return;
-          if (!Object.prototype.hasOwnProperty.call(DATASETS, dataset)) return;
-          setShowAbout(false);
-          setMapPanelExpanded(false);
-          setSearchExpanded(false); setRoutePanelOpen(false);
-          setSelected(null);
-          multiSelectRef.current = false;
-          setMultiSelect(false);
-          selectionRef.current = [];
-          setVoteSelection([]);
-          setSelectedVoteSegment(null);
-          setSelectedDismountSegment(null);
-          setSelectedStreetViewPoint(null);
-          if (dataset === datasetKey) {
-            mapRef.current?.flyTo({ center, zoom: 16 });
-          } else {
-            startupViewRef.current = { dataset: dataset as DatasetKey, center, zoom: 16 };
-            setMapLoading(true);
-            setDatasetKey(dataset as DatasetKey);
-          }
-        }} />
           </div>
         </details>
-      </header>
+      </div>
 
-      <nav className="lts-surface lts-action-pill" aria-label="Map actions">
-        <button type="button" disabled={selectionSaving} aria-expanded={searchExpanded} onClick={() => { clearRoadSelection(); setSearchExpanded(!searchExpanded); setRoutePanelOpen(false); setMapPanelExpanded(false); }}><Search className="h-4 w-4" /><span>Search</span></button>
-        <button type="button" disabled={selectionSaving} aria-expanded={mapPanelExpanded} onClick={() => { clearRoadSelection(); setMapPanelExpanded(!mapPanelExpanded); setSearchExpanded(false); setRoutePanelOpen(false); }}><Layers3 className="h-4 w-4" /><span>Map display</span></button>
+      <div className="explorer-stack" data-open={searchExpanded || sidebarOpen || activityOpen} onKeyDown={e=>{
+        if(e.key !== 'Escape' || e.defaultPrevented) return;
+        if(activityOpen) {setActivityOpen(false); activityTab.current?.focus();}
+        else if(searchExpanded) {setSearchExpanded(false); e.currentTarget.querySelector('button')?.focus();}
+        else if(mapPanelExpanded) setMapPanelExpanded(false);
+        else if(selected) clearRoadSelection();
+      }}>
+      <div ref={sheetContent} className="explorer-content">
+      <nav className="explorer-actions" aria-label="Map actions">
+        <button type="button" disabled={selectionSaving} aria-expanded={searchExpanded} onClick={() => { clearRoadSelection(); setActivityOpen(false); setSearchExpanded(!searchExpanded); setRoutePanelOpen(false); setMapPanelExpanded(false); }}><Search /><span>Search</span></button>
         {!workshopMode&&<>
-        <button type="button" disabled={selectionSaving} aria-expanded={routePanelOpen} onClick={() => { clearRoadSelection(); setRoutePanelOpen(!routePanelOpen); setMapPanelExpanded(false); setSearchExpanded(false); }}><RouteIcon className="h-4 w-4" /><span>Plan route</span></button>
+        <button type="button" disabled={selectionSaving} aria-expanded={routePanelOpen} onClick={() => { clearRoadSelection(); setActivityOpen(false); setRoutePanelOpen(!routePanelOpen); setMapPanelExpanded(false); setSearchExpanded(false); }}><Navigation /><span>Navigation</span></button>
         </>}
+        <button ref={activityTab} type="button" disabled={selectionSaving} aria-expanded={activityOpen} onClick={() => {
+          clearRoadSelection(); setMapPanelExpanded(false); setSearchExpanded(false); setRoutePanelOpen(false);
+          setActivityOpen(!activityOpen);
+        }}><UsersRound/><span>Activity</span></button>
       </nav>
+      {activityOpen && <CommunityActivity onClose={()=>{setActivityOpen(false);activityTab.current?.focus();}} onShowRoad={(dataset, center) => {
+        const map = mapRef.current;
+        if (!map || !Object.prototype.hasOwnProperty.call(DATASETS,dataset)) return;
+        clearRoadSelection();
+        if (lgaFocus.selected) lgaFocus.select('');
+        setActivityOpen(false);
+        searchMarkerRef.current?.remove();
+        searchMarkerRef.current = new maplibregl.Marker({color:'#17343a'}).setLngLat(center).addTo(map);
+        const current = map.getCenter();
+        if (Math.abs(current.lng-center[0]) + Math.abs(current.lat-center[1]) > 1) map.jumpTo({center, zoom:16});
+        else map.flyTo({center, zoom:16, duration:650});
+        map.getCanvas().focus();
+      }}/>}
 
-      {!workshopMode&&<RoutePlanner map={mapLoading ? null : workshopMap} dataset={datasetKey} open={routePanelOpen} onClose={() => { setRoutePanelOpen(false); document.querySelector<HTMLButtonElement>('[aria-label="Map actions"] button:last-child')?.focus(); }} />}
-
-      {!workshopMode && !routePanelOpen && !mapPanelExpanded && !selected && !searchExpanded && <button type="button" className="lts-surface lts-compact-legend" aria-label="Show stress colours and map layers" onClick={() => { setMapPanelExpanded(true); }}>
-        <span>Traffic stress</span><span className="lts-legend-scale" aria-hidden="true">{LTS_LEVELS.map(level => <i key={level} style={{ backgroundColor: LTS_COLOURS[level] }} />)}</span><span>Low → High</span><ChevronUp className="h-3.5 w-3.5" />
-      </button>}
-
-      <button type="button" className="lts-surface lts-locate" onClick={findCurrentLocation} disabled={locating} aria-label="Find my location">{locating ? <Loader2 className="h-5 w-5 animate-spin" /> : <LocateFixed className="h-5 w-5" />}</button>
+      {!workshopMode&&<RoutePlanner map={mapLoading ? null : workshopMap} open={routePanelOpen} onClose={() => { setRoutePanelOpen(false); document.querySelector<HTMLButtonElement>('[aria-label="Map actions"] button:nth-child(2)')?.focus(); }} />}
 
       {searchExpanded && <section className="lts-surface lts-search" aria-label="Find a place on the map">
         <form onSubmit={searchPlaces} aria-busy={placeSearchLoading}>
           <div className="flex items-center gap-1.5">
             <label htmlFor="map-place-search" className="sr-only">Search for an Australian place or address</label>
-            <input id="map-place-search" type="search" value={placeQuery} onChange={event => { setPlaceQuery(event.target.value); setPlaceResults([]); setPlaceSearchError(null); setPlaceSearchLoading(false); }} placeholder="Search a suburb, road or place…" autoComplete="off" autoFocus className="min-w-0 flex-1 rounded-lg px-3 py-2.5 text-sm outline-none" />
-            <button type="submit" disabled={placeSearchLoading || placeQuery.trim().length < 2} className="lts-search-submit" aria-label="Search places">{placeSearchLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}</button>
+            <input id="map-place-search" type="search" value={placeQuery} onChange={event => { setPlaceQuery(event.target.value); setPlaceResults([]); setPlaceSearchError(null); setPlaceSearchLoading(false); }} placeholder="Search…" autoComplete="off" autoFocus className="min-w-0 flex-1 rounded-lg px-3 py-2.5 text-sm outline-none" />
+            <button type="submit" disabled={placeSearchLoading || placeQuery.trim().length < 2} className="lts-search-submit" aria-label="Search places">{placeSearchLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search />}</button>
             <button type="button" onClick={() => { setSearchExpanded(false); setRoutePanelOpen(false); setPlaceResults([]); setPlaceSearchError(null); setLocationError(null); }} className="lts-search-close" aria-label="Close place search"><X className="h-4 w-4" /></button>
           </div>
+          {!placeQuery && <div className="explorer-cities"><p>Jump to a city</p>
+            {Object.values(DATASETS).map((entry,i)=><button key={entry.label} onClick={()=>{
+              mapRef.current?.jumpTo({center:entry.center,zoom:12});setSearchExpanded(false);searchMarkerRef.current?.remove();
+            }} type="button">{['Melbourne','Sydney','Brisbane','Perth','Adelaide','Canberra','Hobart','Darwin'][i]}</button>)}
+          </div>}
           {placeResults.length > 0 && <>
             <div className="lts-search-results" role="listbox" aria-label="Place search results">
               {placeResults.map(place => <button key={place.id} type="button" onClick={() => showPlace(place)} role="option" aria-selected="false"><MapPin className="h-4 w-4" /><span>{place.name}</span></button>)}
@@ -1518,7 +1516,6 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
       {mapPanelExpanded && <aside className="lts-surface lts-tool-panel lts-panel-open" aria-label="Map display">
         <div className="lts-panel-heading"><h2>Map display</h2><button type="button" onClick={() => setMapPanelExpanded(false)} aria-label="Close map display"><X className="h-4 w-4" /></button></div>
         <div id="map-controls" className="lts-panel-body">
-              {!workshopMode&&datasetKey==='victoria'&&<LgaFocusControl focus={lgaFocus} disabled={selectionSaving} onSelect={id=>{startupInteractionRef.current=true;clearRoadSelection();setMapPanelExpanded(false);lgaFocus.select(id);}} onFit={()=>{setMapPanelExpanded(false);lgaFocus.fit();}} />}
               <div className="lts-layer-heading"><span>Traffic stress</span><button type="button" onClick={() => setShowAbout(true)}>Colour guide <Info className="h-3.5 w-3.5" /></button></div>
               <div className="lts-stress-options">
                 {LTS_LEVELS.map(level => <label key={level}>
@@ -1534,6 +1531,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
                 <input id="satellite-opacity" type="range" min={0} max={1} step={0.05} value={satelliteOpacity} onChange={event => setSatelliteOpacity(Number(event.target.value))} />
               </div>}
               {!MAPBOX_PUBLIC_TOKEN && <p className="lts-muted-note">Satellite imagery is unavailable in this preview.</p>}
+              {!workshopMode&&datasetKey==='victoria'&&<LgaFocusControl focus={lgaFocus} disabled={selectionSaving} onSelect={id=>{startupInteractionRef.current=true;clearRoadSelection();setMapPanelExpanded(false);lgaFocus.select(id);}} onFit={()=>{setMapPanelExpanded(false);lgaFocus.fit();}} />}
               <details className="lts-disclosure"><summary>More map layers</summary><div className="lts-extra-layers">
         <label className="flex cursor-pointer items-center gap-3 px-2 py-1.5 text-sm">
           <input type="checkbox" checked={showLowConfidence} onChange={(event) => setShowLowConfidence(event.target.checked)} className="h-4 w-4" />
@@ -1637,7 +1635,11 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           )}
-          {!contributionsEnabled && <p className="lts-selection-note">Read-only map. Ratings and corrections are disabled here.</p>}
+          {!contributionsEnabled && <details className="lts-disclosure">
+            <summary>Rate or correct this {selected.feature_kind === 'crossing' ? 'crossing' : 'road'}</summary>
+            <p className="lts-selection-note">This preview is read-only. On the live map, select the road and open Rate or correct to sign in with Apple, Google or email.</p>
+            <a href="https://ausbug.app/ltsmap" target="_blank" rel="noreferrer" className="lts-source-link">Open live map <ExternalLink className="h-4 w-4" /></a>
+          </details>}
           {contributionsEnabled && (selectedVoteSegment || selectedDismountSegment) && <details className="lts-disclosure lts-contribution" open={contributionExpanded} onToggle={event => setContributionExpanded(event.currentTarget.open)}>
             <summary>Rate or correct this {selected.feature_kind === 'crossing' ? 'crossing' : 'road'}</summary>
             <div className="lts-contribution-body">
@@ -1756,6 +1758,14 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
         </aside>
       )}
 
+      </div>
+      </div>
+      {!workshopMode && !activityOpen && !routePanelOpen && !mapPanelExpanded && !selected && !searchExpanded && <button type="button" className="explorer-legend" aria-label="Show stress colours and map layers" onClick={() => { setMapPanelExpanded(true); }}>
+        <span className="legend-label">Low stress</span>
+        {LTS_LEVELS.map(level => <span key={level} className="legend-circle" style={{backgroundColor:LTS_COLOURS[level]}}>{level}</span>)}
+        <span className="legend-label">Avoid</span>
+      </button>}
+
       {showAbout && (
         <div
           id="lts-about-dialog"
@@ -1804,7 +1814,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
               <details className="about-detail"><summary>Contribute local knowledge</summary>
                 <p>Select a road or crossing, expand “Rate or correct”, and sign in with your AusBUG account. Choose a rating and explain what you observed. Your display name and explanation are public; your email stays private.</p>
                 <p className="mt-2">We’re connecting quiet streets, bike paths and better crossings into everyday cycling corridors. Local knowledge helps reveal the missing links. This is a community mapping project, not an officially designated network.</p>
-                <button type="button" onClick={() => { setShowAbout(false); setSearchExpanded(true); setMapPanelExpanded(false); }} className="lts-guide-action">Find a road to rate</button>
+                <button type="button" onClick={() => { setShowAbout(false); setActivityOpen(false); setSearchExpanded(true); setMapPanelExpanded(false); }} className="lts-guide-action">Find a road to rate</button>
               </details>
 
               <details className="about-detail">
