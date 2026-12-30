@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
 
@@ -9,6 +9,8 @@ const dmSans = localFont({
   display: 'swap',
   variable: '--font-dm-sans',
 });
+
+export const viewport: Viewport = { viewportFit: 'cover' };
 
 export const metadata: Metadata = {
   title: 'AusBUG LTS Map',

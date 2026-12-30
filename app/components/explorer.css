@@ -11,7 +11,7 @@ main.explorer{
 .explorer-brand a{pointer-events:auto;text-decoration:none;color:var(--paper);text-shadow:0 1px 2px var(--ink),0 0 6px var(--ink),0 1px 9px #142f34;display:grid;gap:9px;justify-items:center}
 .explorer-brand h1{font-weight:800;font-stretch:78%;font-size:clamp(48px,5vw,64px);letter-spacing:-.045em;line-height:.91;margin:0;text-shadow:0 4px 0 var(--ink),0 0 3px var(--ink),0 1px 9px #17343a77;-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill}
 .explorer-brand a span{font-weight:800;line-height:1.05;font-size:15px;letter-spacing:-.01em;margin-left:2px}
-.explorer-actions,.explorer-tools>button,.explorer-tools .lts-more>summary,.explorer-legend{
+.explorer-actions,.explorer-tools>button,.explorer-tools .lts-more>summary{
  display:flex;align-items:center;justify-content:center;background:var(--paper);color:var(--ink);box-shadow:var(--lift);border:0;border-radius:50px;font-weight:800;
 }
 .explorer-actions{position:absolute;top:calc(var(--y) + 106px);left:var(--x);z-index:11;width:min(330px,calc(100% - 2 * var(--x)));padding:4px}
@@ -19,19 +19,15 @@ main.explorer{
 .explorer button,.explorer summary{cursor:pointer;font-family:inherit}
 .explorer :is(button,summary,a):focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 .explorer :is(.explorer-actions,.explorer-tools) svg{width:23px;height:23px;stroke-width:2.55}
-.explorer :is(.explorer-actions,.explorer-tools)>button:hover,.explorer .explorer-tools .lts-more>summary:hover,.explorer-legend:hover{background:#fffef8}
+.explorer :is(.explorer-actions,.explorer-tools)>button:hover,.explorer .explorer-tools .lts-more>summary:hover{background:#fffef8}
 .explorer :is(.explorer-actions,.explorer-tools)>button[aria-expanded=true],.explorer .explorer-tools .lts-more[open]>summary{background:var(--sun)}
-.explorer-tools{position:absolute;z-index:15;right:max(18px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:grid;gap:10px}
+.explorer-tools{position:absolute;z-index:15;right:max(18px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top),calc(40% - 140px));display:grid;gap:10px}
 .explorer-tools>button,.explorer-tools .lts-more>summary{padding:0;width:46px;height:46px;border-radius:15px;list-style:none}
-.explorer-tools>button:active,.explorer-tools .lts-more>summary:active,.explorer-legend:active{transform:translateY(2px)}
+.explorer-tools>button:active,.explorer-tools .lts-more>summary:active{transform:translateY(2px)}
 .explorer-tools>button:nth-child(3){margin:5px 0}
 .explorer-tools .lts-more{margin:0;position:relative}
 .explorer-tools .lts-more-menu{top:auto;bottom:0;right:calc(100% + 12px);box-shadow:var(--lift);border-radius:18px;background:var(--paper);border:0}
 .explorer-tools .lts-more-menu>button{color:var(--ink)}
-.explorer-legend{position:absolute;left:var(--x);bottom:max(28px,env(safe-area-inset-bottom));z-index:9;gap:5px;padding:10px 15px;font-size:13px}
-.legend-label:first-child{margin-right:5px}.legend-label:last-child{margin-left:5px}
-.legend-circle{display:grid;place-items:center;height:27px;min-width:27px;border-radius:9px;color:white;letter-spacing:-.02em;font-size:13px;text-shadow:0 1px 2px #17343a55}
-.legend-circle:nth-child(3),.legend-circle:nth-child(5){color:#112f32;text-shadow:none}
 .explorer .lts-search>form{padding:10px;background:transparent;border:0;box-shadow:none}
 .explorer .lts-search input{color:var(--ink);font-weight:600;font-size:16px}
 .explorer .lts-search-submit{background:var(--sun);color:var(--ink);border-radius:14px}
@@ -49,18 +45,14 @@ main.explorer{
 .explorer .lts-loading-panel,.explorer-error,.explorer .lts-lga-badge{background:var(--paper);border:0;border-radius:28px;box-shadow:var(--lift);color:var(--ink);font-weight:700}
 .explorer-error{position:absolute;top:45%;left:50%;transform:translateX(-50%);padding:16px}
 .explorer .lts-lga-badge{top:auto;bottom:90px;left:var(--x);transform:none}
-.explorer .maplibregl-ctrl-attrib{color:var(--ink);background-color:#fff8e8d9}
 @media(max-width:767px){
  main.explorer{--x:max(12px,env(safe-area-inset-left));--y:max(14px,env(safe-area-inset-top))}
  .explorer-brand{gap:12px}.explorer-brand h1{font-size:44px}.explorer-brand a span{font-size:12px}
  .explorer-actions{top:calc(var(--y) + 79px);width:min(256px,calc(100vw - 84px))}
  .explorer-actions button{height:47px;font-size:12px;gap:3px}
  .explorer :is(.explorer-tools,.explorer-actions) svg{width:20px;height:20px}
- .explorer-tools{right:12px;top:51%;gap:9px}
+ .explorer-tools{right:12px;gap:9px}
  .explorer-tools>button,.explorer-tools .lts-more>summary{width:41px;height:41px;border-radius:13px}
- .explorer-legend{left:50%;bottom:max(35px,env(safe-area-inset-bottom));transform:translateX(-50%);font-size:12px;white-space:nowrap;padding:8px 12px;gap:4px}
- .explorer-legend:active{transform:translate(-50%,2px)}
- .legend-circle{min-width:23px;height:24px;font-size:11px;border-radius:8px}
 
 
  .explorer .lts-search input{padding:8px 4px}
@@ -72,7 +64,7 @@ main.explorer{
  .explorer.lts-sidebar-open .explorer-tools{top:calc(var(--y) + 76px);transform:none}
  .explorer.lts-sidebar-open .explorer-tools>button:nth-child(n+3),.explorer.lts-sidebar-open .explorer-tools details{display:none}
 }
-@media(max-height:570px){.explorer-brand{display:none}.explorer-actions{top:12px}.explorer-tools{top:47%;gap:6px}}
+@media(max-height:570px){.explorer-brand{display:none}.explorer-actions{top:12px}.explorer-tools{gap:6px}}
 .explorer .lts-route-profile{margin-bottom:10px}
 .explorer .lts-route-result{margin:6px 0 12px;padding-top:10px;border-top:1px solid var(--lts-line)}
 .explorer .lts-route-intro p{font-size:14px;margin:8px 0 14px}
@@ -87,7 +79,7 @@ main.explorer{
 .explorer .lts-stress-options label:nth-child(2) .lts-level-key,.explorer .lts-stress-options label:nth-child(4) .lts-level-key{color:var(--ink)}
 .explorer-stack{position:absolute;left:var(--x);top:calc(var(--y) + 106px);width:min(360px,calc(100vw - 92px));max-height:calc(100dvh - var(--y) - 148px);z-index:14;display:flex;flex-direction:column;box-shadow:var(--lift);border-radius:44px;background:var(--paper)}
 .explorer-stack[data-open=true]{border-radius:28px 28px 22px 22px}
-.explorer-stack{overflow:clip;pointer-events:none}
+.explorer-stack{height:var(--content-height,auto);overflow:clip;pointer-events:none}
 .explorer-content{pointer-events:auto;display:flex;flex-direction:column;flex:none;max-height:inherit;border-radius:inherit}
 .explorer .explorer-actions button:focus-visible{outline-offset:-4px;outline-color:currentColor}
 .explorer-stack .explorer-actions{position:relative;inset:auto;width:100%;flex-shrink:0;box-shadow:none;background:transparent}
@@ -149,7 +141,6 @@ main.explorer{
  .explorer .explorer-stack .lts-route-profile p,.explorer .explorer-stack .lts-route-intro p{font-size:13px}
  .explorer .explorer-stack .lts-panel-body{padding:0 12px 12px}
  .explorer .explorer-stack .lts-route-actions button span{display:none}
- .explorer.lts-sidebar-open .explorer-stack:has(.lts-route-planner)~.explorer-tools{top:50%}
  .explorer .explorer-stack .lts-search form{padding:10px}
  .explorer .explorer-stack .lts-search input{font-size:16px;padding:8px}
 }
@@ -162,13 +153,19 @@ main.explorer {
  --lift:0 4px 0 var(--shadow-ink),0 0 0 1px #17343a22,0 5px 12px #14353520;
 }
 .explorer :is(.explorer-actions,.explorer-tools)>button[aria-expanded=true],.explorer .explorer-tools .lts-more[open]>summary,.explorer .feed-more,.explorer .lts-search-submit{color:var(--accent-ink)}
-.explorer :is(.explorer-actions,.explorer-tools)>button:not([aria-expanded=true]):hover,.explorer .explorer-tools .lts-more:not([open])>summary:hover,.explorer-legend:hover,.explorer .explorer-stack .lts-panel-heading button,.explorer .feed-road:hover:not(:disabled),.explorer .feed-details summary:hover,.explorer .explorer-cities button,.explorer .lts-more-menu>button:hover{background:var(--subtle);color:var(--ink)}
+.explorer :is(.explorer-actions,.explorer-tools)>button:not([aria-expanded=true]):hover,.explorer .explorer-tools .lts-more:not([open])>summary:hover,.explorer .explorer-stack .lts-panel-heading button,.explorer .feed-road:hover:not(:disabled),.explorer .feed-details summary:hover,.explorer .explorer-cities button,.explorer .lts-more-menu>button:hover{background:var(--subtle);color:var(--ink)}
 .explorer .explorer-stack :is(.lts-search.lts-surface,.lts-tool-panel.lts-surface,.lts-road-panel.lts-surface,.community-feed.lts-surface),.explorer .feed-entry{border-color:var(--lts-line)}
 .explorer .explorer-stack .lts-search input,.explorer :is(.lts-lga-control,.lts-route-profile) select{background:var(--subtle);color:var(--ink);border-color:var(--lts-line)}
 .explorer .explorer-stack input::placeholder,.explorer .explorer-cities p{color:var(--lts-muted)}
 .explorer .explorer-stack .explorer-cities button:hover{background:var(--sun);color:var(--accent-ink)}
-.explorer .maplibregl-ctrl-attrib{background:var(--paper);color:var(--ink)}
+/* Keep linked source credits visible without another floating panel. */
+.explorer .maplibregl-ctrl-bottom-right{right:max(8px,env(safe-area-inset-right));bottom:max(4px,env(safe-area-inset-bottom))}
+.explorer .maplibregl-ctrl.maplibregl-ctrl-attrib{
+ background:transparent;margin:0;padding:0;color:#143730;font:650 12px/18px Brico,system-ui,sans-serif;
+ text-shadow:0 0 2px white,0 0 4px white,0 0 6px white,1px 1px 1px white,-1px -1px 1px white
+}
 .explorer .maplibregl-ctrl-attrib a{color:inherit}
+.explorer .maplibregl-ctrl-attrib a:is(:hover,:focus-visible){text-decoration:underline}
 .explorer #map-controls .lts-lga-control,.explorer #map-controls .lts-lga-control label{color:var(--ink);background:var(--paper);border-color:var(--lts-line)}
 .explorer #map-controls .lts-lga-control :is(p,a){color:var(--lts-muted)}
 .explorer .lts-stress-options label:is(:nth-child(2),:nth-child(4)) .lts-level-key{color:#102e30}
@@ -182,7 +179,7 @@ main.explorer {
 .explorer .lts-road-heading p{color:var(--lts-muted)!important}
 .explorer .lts-road-panel .lts-road-heading button{height:44px;width:44px}
 .explorer .lts-search-submit{background:var(--sun);color:var(--accent-ink)}
-@media(max-width:767px),(max-height:540px) and (pointer:coarse){
+@media(max-width:767px),(max-width:940px) and (orientation:portrait),(max-height:540px) and (pointer:coarse){
  .explorer :is(button,summary){touch-action:manipulation}
  .explorer .explorer-stack .explorer-actions button{height:50px;font-size:12px}
  .explorer .explorer-tools>button,.explorer .explorer-tools .lts-more>summary{width:44px;height:44px;border-radius:15px}
@@ -217,27 +214,14 @@ main.explorer {
  .explorer .lts-road-heading h2{overflow-wrap:anywhere}
  .explorer .lts-road-heading p{font-size:14px;margin-top:2px}
  .explorer .lts-stress-options label{min-height:46px}
- .explorer .explorer-legend{bottom:max(34px,calc(env(safe-area-inset-bottom) + 25px))}
-}
-@media(max-width:767px) and (orientation:portrait){
- .explorer .explorer-tools{top:auto;bottom:max(102px,calc(env(safe-area-inset-bottom) + 88px));transform:none;right:max(11px,env(safe-area-inset-right))}
- .explorer .explorer-stack{width:min(350px,calc(100vw - 78px));max-height:calc(100dvh - var(--y) - 204px - env(safe-area-inset-bottom))}
- .explorer .explorer-stack:has(.community-feed){max-height:min(58dvh,calc(100dvh - var(--y) - 172px - env(safe-area-inset-bottom)))}
- .explorer.lts-sidebar-open .explorer-tools{top:calc(var(--y) + 80px);bottom:auto}
- .explorer.lts-routing-open .explorer-tools{top:auto;bottom:80px}
- .explorer.lts-routing-open .explorer-tools>button:nth-child(3){display:flex}
-
- .explorer .maplibregl-ctrl-bottom-right{bottom:env(safe-area-inset-bottom)}
 }
 @media(max-width:374px){
  .explorer .explorer-stack .lts-search .explorer-cities{grid-template-columns:1fr 1fr}
- .explorer .explorer-legend{gap:3px;padding:8px 9px}
  .explorer .explorer-stack .lts-panel-heading h2{font-size:16px}
 }
 @media(max-width:767px) and (max-height:660px) and (orientation:portrait){
  .explorer .explorer-brand{display:flex;top:9px}.explorer .explorer-brand h1{font-size:36px}.explorer .explorer-brand a span{display:none}
  .explorer .explorer-stack{top:65px}
- .explorer .explorer-tools{bottom:90px;gap:8px}
 }
 @media(orientation:landscape) and (min-width:540px) and (max-height:570px){
  main.explorer{--x:max(14px,env(safe-area-inset-left));--y:max(10px,env(safe-area-inset-top))}
@@ -245,8 +229,7 @@ main.explorer {
  .explorer .explorer-stack{top:var(--y);max-height:calc(100dvh - 44px)}
 
  .explorer .explorer-stack .lts-route-planner.lts-tool-panel{max-height:calc(100dvh - 112px)}
- .explorer .explorer-tools,.explorer.lts-sidebar-open .explorer-tools{top:48%;transform:translateY(-50%);right:max(10px,env(safe-area-inset-right))}
- .explorer .explorer-legend{left:var(--x);transform:none;bottom:30px}
+ .explorer .explorer-tools,.explorer.lts-sidebar-open .explorer-tools{top:max(10px,env(safe-area-inset-top),calc(42% - 132px));right:max(10px,env(safe-area-inset-right))}
  .explorer .lts-route-map-key{display:none}
 }
 @media(max-width:900px){
@@ -256,12 +239,10 @@ main.explorer {
 @media(max-width:374px) and (orientation:portrait){
  .explorer .explorer-stack{max-height:calc(100dvh - 116px - env(safe-area-inset-bottom))}
  .explorer .explorer-stack .lts-search .explorer-cities{padding-top:4px}
- .explorer .explorer-legend{bottom:max(52px,calc(env(safe-area-inset-bottom) + 45px))}
- .explorer .explorer-tools{bottom:112px}
 }
 @media(max-height:440px) and (orientation:portrait){
  .explorer:has(.lts-search) .explorer-brand{display:none}
- .explorer .explorer-stack:has(.lts-search){top:6px;max-height:calc(100dvh - 35px)}
+
 }
 .explorer .explorer-stack .lts-road-heading{padding:14px 16px}
 .explorer .explorer-stack .lts-road-heading>button{right:12px;top:16px;color:var(--ink);background:var(--subtle);border-radius:13px}
@@ -272,7 +253,7 @@ main.explorer {
 .explorer .explorer-stack .lts-road-facts{gap:8px;flex-wrap:wrap}
 .explorer .explorer-stack .lts-road-facts>div{min-width:0}
 @media(max-width:767px) and (orientation:portrait){
- .explorer .explorer-stack .lts-road-panel.lts-surface{max-height:min(43dvh,calc(100dvh - 326px - env(safe-area-inset-bottom)))}
+
  .explorer .explorer-stack .lts-road-heading{padding:11px}
  .explorer .explorer-stack .lts-road-heading h2{font-size:18px}
  .explorer .explorer-stack .lts-road-heading>button{top:10px;right:8px}
@@ -358,7 +339,7 @@ main.explorer {
  .explorer[data-keyboard] .lts-road-heading{position:relative}
  .explorer .lts-road-body :is(input,textarea){scroll-margin-block:12px}
 }
-@media(max-width:900px) and (max-height:520px){
+@media(min-width:701px) and (max-width:900px) and (max-height:520px) and (orientation:landscape){
  .explorer:has(.lts-road-panel :is(input,textarea):focus) .explorer-brand{display:none}
  .explorer .explorer-stack:has(.lts-road-panel :is(input,textarea):focus){
   top:calc(var(--viewport-offset,0px) + 6px);max-height:calc(var(--available,100dvh) - 18px)
@@ -405,7 +386,7 @@ main.explorer {
  .ride-style button svg:first-child,.ride-style p{animation:panel-fade 220ms ease-out}
  .ride-style button{transition:background-color 150ms ease,box-shadow 150ms ease}
 }
-@media(max-width:767px),(max-height:540px) and (pointer:coarse){
+@media(max-width:767px),(max-width:940px) and (orientation:portrait),(max-height:540px) and (pointer:coarse){
  .explorer .explorer-stack .lts-route-planner.lts-tool-panel:has(.ride-style[data-open=true]){max-height:none}
  .ride-style[data-open=true]~*{display:none}
  .ride-style[data-open=true]{margin-bottom:0}
@@ -421,4 +402,93 @@ main.explorer {
  .ride-style [role=option] strong{font-size:14px}
  .ride-style [role=option] small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .ride-style [role=option]>svg:last-child{margin-left:auto}
+}
+
+/* Merri-bek phone layout. The map stays full-height while the tab bar
+   trades places with a bottom sheet. Wide landscape retains the side panel. */
+.sheet-grip{display:none}
+@media (max-width:700px), (max-width:940px) and (orientation:portrait){
+ main.explorer{
+  --under:calc(27px + env(safe-area-inset-bottom));
+  --dock:calc(var(--under) + 60px);
+  --edge:max(12px,env(safe-area-inset-right));
+  --inset:max(12px,env(safe-area-inset-left));
+ }
+ main.explorer .explorer-stack{
+  inset:auto 0 var(--under);margin-inline:auto;width:min(310px,calc(100% - var(--edge) - var(--inset)));
+  height:auto;max-height:none;transition:none;box-shadow:0 4px 0 var(--ink),0 5px 20px #103c3540;
+ }
+ .explorer .explorer-stack .explorer-actions button{height:52px;font-size:13px;gap:3px}
+ .explorer .explorer-actions svg{width:22px;height:22px}
+ .explorer .explorer-tools{
+  inset:max(14px,env(safe-area-inset-top),calc(43% - 133px)) var(--edge) auto auto;gap:9px
+ }
+ .explorer .lts-lga-badge{bottom:calc(var(--dock) + 15px)}
+ .explorer .maplibregl-ctrl-bottom-right{
+  bottom:calc(1px + env(safe-area-inset-bottom));right:50%;transform:translateX(50%);width:max-content;max-width:100%
+ }
+ .explorer .maplibregl-ctrl.maplibregl-ctrl-attrib{font-size:clamp(10px,2.9vw,12px);line-height:20px;max-width:100%;text-align:center}
+
+ .explorer .lts-route-map-key{display:none}
+ .explorer:has(.explorer-stack[data-open=true]) .maplibregl-ctrl-bottom-right{
+  bottom:calc(var(--sheet-height,0px) + 6px)
+ }
+ .explorer:has(.explorer-stack[data-open=true]) .explorer-tools,
+ .explorer .explorer-stack[data-open=true] .explorer-actions{display:none}
+ main.explorer .explorer-stack[data-open=true]{
+  inset:auto 0 0;width:100%;max-height:min(calc(43dvh + var(--dock)),calc(100dvh - 115px));
+  padding:0;border-radius:23px 23px 0 0;
+  box-shadow:0 -4px 0 var(--ink),0 -7px 22px #103c3524
+ }
+ .explorer .explorer-stack[data-open=true] .explorer-content{
+  padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+ }
+ .explorer .explorer-stack[data-open=true] .explorer-content>.lts-surface:not(.lts-route-map-key){
+  max-height:none;min-height:0;border:none;border-radius:0;animation:none;
+  padding-bottom:max(12px,env(safe-area-inset-bottom));scroll-padding-top:64px;
+ }
+ .explorer .explorer-stack .sheet-grip{
+  display:grid;place-items:center;flex:0 0 22px;cursor:grab
+ }
+ .sheet-grip::before{content:"";width:42px;height:5px;background:#b7cdc4;border-radius:4px}
+ .explorer .explorer-stack :is(.sheet-grip,.lts-panel-heading,.lts-road-heading,.route-fold){
+  touch-action:none;user-select:none;-webkit-user-select:none
+ }
+ .explorer .explorer-stack .lts-panel-heading{min-height:52px;padding:0 14px 8px 18px}
+ .explorer .explorer-stack .lts-road-heading{padding:0 16px 12px}
+ .explorer .explorer-stack .lts-road-heading>button{top:0;right:14px}
+ .explorer .explorer-stack .lts-road-heading>.mb-4{padding-right:50px}
+ .explorer .explorer-stack .lts-search form{padding:0 12px 4px}
+ .explorer .explorer-stack .lts-search form>div:first-child{padding-block:0 6px}
+ .explorer .explorer-stack .lts-route-planner .route-fold svg{transform:rotate(180deg)}
+ .explorer .explorer-stack .route-fold[aria-expanded=true] svg{transform:none}
+ main.explorer .explorer-stack[data-open=true]:has(.ride-style[data-open=true],.lts-contribution[open]){
+  max-height:calc(100dvh - 106px - env(safe-area-inset-top))
+ }
+ .explorer:has(.lts-road-panel :is(input,textarea):focus) .lts-road-heading{position:relative}
+ main.explorer[data-keyboard] .explorer-stack[data-open=true],
+ main.explorer .explorer-stack[data-open=true]:has(:is(input,textarea):focus){
+  max-height:calc(var(--available,100dvh) - 20px - env(safe-area-inset-top));
+  bottom:max(0px,calc(100dvh - var(--available,100dvh) - var(--viewport-offset,0px)))
+ }
+ .explorer .explorer-stack .community-feed .activity-body{padding-bottom:8px}
+}
+@media (max-height:360px) and (max-width:700px){
+ .explorer .explorer-tools{grid-template-columns:repeat(2,44px)}
+ .explorer .explorer-tools .lts-more{grid-column:2}
+}
+@media (max-height:545px) and (max-width:700px){
+ .explorer .explorer-tools{top:max(8px,env(safe-area-inset-top),min(43dvh - 120px,100dvh - var(--dock) - 262px));gap:5px}
+ .explorer .explorer-tools>button:nth-child(3){margin:0}
+ .explorer .explorer-stack .lts-search .explorer-cities{padding-top:3px}
+ .explorer .explorer-stack .lts-search .explorer-cities button{min-height:40px}
+ .explorer .explorer-stack .lts-search .explorer-cities{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:no-preference){
+ @media (max-width:700px), (max-width:940px) and (orientation:portrait){
+  .explorer .explorer-stack[data-open=true]{animation:sheet-rise 260ms cubic-bezier(.2,.8,.26,1)}
+  .explorer .explorer-stack[data-open=false]{animation:dock-return 185ms ease-out}
+  @keyframes sheet-rise{from{transform:translateY(calc(100% + 8px))}}
+  @keyframes dock-return{from{opacity:0;transform:translateY(10px)}}
+ }
 }

@@ -8,6 +8,7 @@ import { ExternalLink, Info, Layers3, Loader2, LocateFixed, MapPin, Search, X } 
 import { nationalTiles, regionAt, watchCoverage } from '@/lib/national-map';
 import { Minus, Plus, Navigation, Ellipsis, UsersRound } from 'lucide-react';
 import './explorer.css';
+import { bottomSheetLayout, useMobileSheet } from './mobileSheet';
 import { closestRoads } from '@/lib/map-picking';
 import { RoutePlanner } from '@/app/components/RoutePlanner';
 import { LgaFocusControl, useLgaFocus } from './LgaFocus';
@@ -253,7 +254,11 @@ const BASEMAP_STYLE: maplibregl.StyleSpecification = {
     openmaptiles: {
       type: 'vector',
       url: 'https://tiles.openfreemap.org/planet',
-      attribution: 'OpenFreeMap © OpenMapTiles Data from OpenStreetMap',
+      attribution: [
+        '<a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a>',
+        '<a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a>',
+        '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>',
+      ].join(' · '),
     },
   },
   layers: [
@@ -578,7 +583,6 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
   const [contributionExpanded, setContributionExpanded] = useState(false);
   const [mapPanelExpanded, setMapPanelExpanded] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
-  const activityTab = useRef<HTMLButtonElement>(null);
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [routePanelOpen, setRoutePanelOpen] = useState(false);
   const routeModeRef = useRef(false);
@@ -658,6 +662,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
     const map = new maplibregl.Map({
         container: mapContainerRef.current,
         style: BASEMAP_STYLE,
+        attributionControl: { compact: false, customAttribution: [] },
         boxZoom: false,
         center: start?.center ?? DATASETS.victoria.center,
         zoom: start?.zoom ?? DATASETS.victoria.zoom,
@@ -1365,16 +1370,37 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
     const frame = content?.parentElement;
     if (!content || !frame || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(([entry]) => {
-      frame.style.height = entry.contentRect.height + 'px';
+      frame.style.setProperty('--content-height', entry.contentRect.height + 'px');
+      frame.parentElement?.style.setProperty('--sheet-height', frame.offsetHeight + 'px');
     });
     observer.observe(content);
     return () => {
       observer.disconnect();
-      frame.style.removeProperty('height');
+      frame.style.removeProperty('--content-height');
+      frame.parentElement?.style.removeProperty('--sheet-height');
     };
   }, []);
 
   const sidebarOpen = routePanelOpen || mapPanelExpanded || Boolean(selected && (selectedLts || selectedIsDismount || propertyIsTrue(selected.is_mtb)));
+
+  const sheetOpen = searchExpanded || sidebarOpen || activityOpen;
+  const sheet = useMobileSheet(sheetContent, () => {
+    if (selectionSavingRef.current) return;
+    const tab = sheetContent.current?.querySelector<HTMLButtonElement>('nav button[aria-expanded=true]');
+    if (routePanelOpen) setRoutePanelOpen(false);
+    else if (activityOpen) setActivityOpen(false);
+    else if (searchExpanded) {
+      setSearchExpanded(false);
+      setPlaceResults([]);
+      setPlaceSearchError(null);
+      setLocationError(null);
+    } else if (mapPanelExpanded) setMapPanelExpanded(false);
+    else clearRoadSelection();
+    requestAnimationFrame(() => {
+      const layers = mapContainerRef.current?.parentElement?.querySelector<HTMLButtonElement>('.explorer-tools [aria-label="Map display"]');
+      (tab ?? (mapPanelExpanded ? layers : mapRef.current?.getCanvas()))?.focus({preventScroll:true});
+    });
+  }, selectionSaving);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -1385,13 +1411,13 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
         const point = map.project(selectedStreetViewPoint);
         const canvas = map.getCanvas();
         const panel = mapContainerRef.current?.parentElement?.querySelector('.lts-road-panel')?.getBoundingClientRect();
-        const side = window.matchMedia('(min-width:768px), (orientation:landscape) and (min-width:540px)').matches;
-        const top = !side && panel ? panel.bottom + 24 : 32;
-        const bottom = canvas.clientHeight - 48;
+        const side = !bottomSheetLayout();
+        const top = side ? 32 : Math.min(100, canvas.clientHeight * .2);
+        const bottom = canvas.clientHeight - (side ? 48 : (sheetContent.current?.offsetHeight ?? 0) + 65);
         const left = (side && panel ? panel.right : 0) + 24;
-        const right = canvas.clientWidth - 66;
+        const right = canvas.clientWidth - (side ? 66 : 24);
         if (point.x < left || point.x > right || point.y < top || point.y > bottom) {
-          map.easeTo({ center: selectedStreetViewPoint, offset: [(left+right-canvas.clientWidth)/2,(top+bottom-canvas.clientHeight)/2], duration: 200 });
+          map.easeTo({ center: selectedStreetViewPoint, offset: [(left+right-canvas.clientWidth)/2,(top+bottom-canvas.clientHeight)/2], duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200 });
         }
       }
     });
@@ -1446,7 +1472,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
         <button onClick={()=>mapRef.current?.zoomIn()} aria-label="Zoom in" title="Zoom in"><Plus/></button>
         <button onClick={()=>mapRef.current?.zoomOut()} aria-label="Zoom out" title="Zoom out"><Minus/></button>
         <button type="button" onClick={findCurrentLocation} disabled={locating} aria-label="Find my location" title="Find my location">{locating ? <Loader2 className="animate-spin"/> : <LocateFixed/>}</button>
-        <button type="button" aria-expanded={mapPanelExpanded} title="Map display" aria-label="Map display" disabled={selectionSaving} onClick={() => { clearRoadSelection(); setActivityOpen(false); setMapPanelExpanded(!mapPanelExpanded); setSearchExpanded(false); setRoutePanelOpen(false); }}><Layers3/></button>
+        <button type="button" aria-expanded={mapPanelExpanded} title="Map display and stress colours" aria-label="Map display" disabled={selectionSaving} onClick={() => { clearRoadSelection(); setActivityOpen(false); setMapPanelExpanded(!mapPanelExpanded); setSearchExpanded(false); setRoutePanelOpen(false); }}><Layers3/></button>
         <details ref={moreMenuRef} className="lts-more" onKeyDown={(event) => { if (event.key === 'Escape' && !(event.target as HTMLElement).closest('dialog')) { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); } }}>
           <summary aria-label="More options" title="More options"><Ellipsis/></summary>
           <div className="lts-more-menu">
@@ -1456,25 +1482,22 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
         </details>
       </div>
 
-      <div className="explorer-stack" data-open={searchExpanded || sidebarOpen || activityOpen} onKeyDown={e=>{
-        if(e.key !== 'Escape' || e.defaultPrevented) return;
-        if(activityOpen) {setActivityOpen(false); activityTab.current?.focus();}
-        else if(searchExpanded) {setSearchExpanded(false); e.currentTarget.querySelector('button')?.focus();}
-        else if(mapPanelExpanded) setMapPanelExpanded(false);
-        else if(selected) clearRoadSelection();
+      <div className="explorer-stack" data-open={sheetOpen} onKeyDown={e=>{
+        if (sheetOpen && e.key === 'Escape' && !e.defaultPrevented) sheet.dismiss();
       }}>
-      <div ref={sheetContent} className="explorer-content">
+      <div ref={sheetContent} className="explorer-content" {...sheet.events}>
+      {sheetOpen && <div className="sheet-grip" aria-hidden="true" />}
       <nav className="explorer-actions" aria-label="Map actions">
         <button type="button" disabled={selectionSaving} aria-expanded={searchExpanded} onClick={() => { clearRoadSelection(); setActivityOpen(false); setSearchExpanded(!searchExpanded); setRoutePanelOpen(false); setMapPanelExpanded(false); }}><Search /><span>Search</span></button>
         {!workshopMode&&<>
         <button type="button" disabled={selectionSaving} aria-expanded={routePanelOpen} onClick={() => { clearRoadSelection(); setActivityOpen(false); setRoutePanelOpen(!routePanelOpen); setMapPanelExpanded(false); setSearchExpanded(false); }}><Navigation /><span>Navigation</span></button>
         </>}
-        <button ref={activityTab} type="button" disabled={selectionSaving} aria-expanded={activityOpen} onClick={() => {
+        <button type="button" disabled={selectionSaving} aria-expanded={activityOpen} onClick={() => {
           clearRoadSelection(); setMapPanelExpanded(false); setSearchExpanded(false); setRoutePanelOpen(false);
           setActivityOpen(!activityOpen);
         }}><UsersRound/><span>Activity</span></button>
       </nav>
-      {activityOpen && <CommunityActivity onClose={()=>{setActivityOpen(false);activityTab.current?.focus();}} onShowRoad={(dataset, center) => {
+      {activityOpen && <CommunityActivity onClose={sheet.dismiss} onShowRoad={(dataset, center) => {
         const map = mapRef.current;
         if (!map || !Object.prototype.hasOwnProperty.call(DATASETS,dataset)) return;
         clearRoadSelection();
@@ -1488,7 +1511,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
         map.getCanvas().focus();
       }}/>}
 
-      {!workshopMode&&<RoutePlanner map={mapLoading ? null : workshopMap} open={routePanelOpen} onClose={() => { setRoutePanelOpen(false); document.querySelector<HTMLButtonElement>('[aria-label="Map actions"] button:nth-child(2)')?.focus(); }} />}
+      {!workshopMode&&<RoutePlanner map={mapLoading ? null : workshopMap} open={routePanelOpen} onClose={sheet.dismiss} />}
 
       {searchExpanded && <section className="lts-surface lts-search" aria-label="Find a place on the map">
         <form onSubmit={searchPlaces} aria-busy={placeSearchLoading}>
@@ -1496,7 +1519,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
             <label htmlFor="map-place-search" className="sr-only">Search for an Australian place or address</label>
             <input id="map-place-search" type="search" value={placeQuery} onChange={event => { setPlaceQuery(event.target.value); setPlaceResults([]); setPlaceSearchError(null); setPlaceSearchLoading(false); }} placeholder="Search…" autoComplete="off" autoFocus className="min-w-0 flex-1 rounded-lg px-3 py-2.5 text-sm outline-none" />
             <button type="submit" disabled={placeSearchLoading || placeQuery.trim().length < 2} className="lts-search-submit" aria-label="Search places">{placeSearchLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search />}</button>
-            <button type="button" onClick={() => { setSearchExpanded(false); setRoutePanelOpen(false); setPlaceResults([]); setPlaceSearchError(null); setLocationError(null); }} className="lts-search-close" aria-label="Close place search"><X className="h-4 w-4" /></button>
+            <button type="button" onClick={sheet.dismiss} className="lts-search-close" aria-label="Close place search"><X className="h-4 w-4" /></button>
           </div>
           {!placeQuery && <div className="explorer-cities"><p>Jump to a city</p>
             {Object.values(DATASETS).map((entry,i)=><button key={entry.label} onClick={()=>{
@@ -1514,7 +1537,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
       </section>}
 
       {mapPanelExpanded && <aside className="lts-surface lts-tool-panel lts-panel-open" aria-label="Map display">
-        <div className="lts-panel-heading"><h2>Map display</h2><button type="button" onClick={() => setMapPanelExpanded(false)} aria-label="Close map display"><X className="h-4 w-4" /></button></div>
+        <div className="lts-panel-heading"><h2>Map display</h2><button type="button" onClick={sheet.dismiss} aria-label="Close map display"><X className="h-4 w-4" /></button></div>
         <div id="map-controls" className="lts-panel-body">
               <div className="lts-layer-heading"><span>Traffic stress</span><button type="button" onClick={() => setShowAbout(true)}>Colour guide <Info className="h-3.5 w-3.5" /></button></div>
               <div className="lts-stress-options">
@@ -1590,19 +1613,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
         <aside key={selectedVoteSegment?.segmentId || selectedOsmId || String(selected.name)} className="lts-surface lts-road-panel" aria-label="Selected road">
           <div className="lts-road-heading">
           <button
-            onClick={() => {
-              if (selectionSavingRef.current) return;
-              multiSelectRef.current = false;
-              setMultiSelect(false);
-              setSelected(null);
-              selectionRef.current = [];
-              setVoteSelection([]);
-              setSelectedVoteSegment(null);
-              setSelectedDismountSegment(null);
-              setSelectedStreetViewPoint(null);
-              const source = mapRef.current?.getSource('lts-selected') as maplibregl.GeoJSONSource | undefined;
-              source?.setData(selectedGeoJson());
-            }}
+            onClick={sheet.dismiss}
             className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
             aria-label="Close details"
             disabled={selectionSaving}
@@ -1760,12 +1771,6 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
 
       </div>
       </div>
-      {!workshopMode && !activityOpen && !routePanelOpen && !mapPanelExpanded && !selected && !searchExpanded && <button type="button" className="explorer-legend" aria-label="Show stress colours and map layers" onClick={() => { setMapPanelExpanded(true); }}>
-        <span className="legend-label">Low stress</span>
-        {LTS_LEVELS.map(level => <span key={level} className="legend-circle" style={{backgroundColor:LTS_COLOURS[level]}}>{level}</span>)}
-        <span className="legend-label">Avoid</span>
-      </button>}
-
       {showAbout && (
         <div
           id="lts-about-dialog"
@@ -1814,7 +1819,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
               <details className="about-detail"><summary>Contribute local knowledge</summary>
                 <p>Select a road or crossing, expand “Rate or correct”, and sign in with your AusBUG account. Choose a rating and explain what you observed. Your display name and explanation are public; your email stays private.</p>
                 <p className="mt-2">We’re connecting quiet streets, bike paths and better crossings into everyday cycling corridors. Local knowledge helps reveal the missing links. This is a community mapping project, not an officially designated network.</p>
-                <button type="button" onClick={() => { setShowAbout(false); setActivityOpen(false); setSearchExpanded(true); setMapPanelExpanded(false); }} className="lts-guide-action">Find a road to rate</button>
+                <button type="button" onClick={() => { setShowAbout(false); clearRoadSelection(); setRoutePanelOpen(false); setActivityOpen(false); setSearchExpanded(true); setMapPanelExpanded(false); }} className="lts-guide-action">Find a road to rate</button>
               </details>
 
               <details className="about-detail">

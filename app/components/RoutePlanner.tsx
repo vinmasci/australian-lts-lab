@@ -3,6 +3,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { LngLatBounds, type GeoJSONSource, type Map, type MapMouseEvent } from 'maplibre-gl';
 import { ChevronDown, ArrowDownUp, Loader2, Redo2, Trash2, Undo2, X } from 'lucide-react';
+import { bottomSheetLayout } from './mobileSheet';
 import { RideStyle } from './RideStyle';
 import { regionAt } from '@/lib/national-map';
 import { ltsAppPath } from '@/lib/client-path';
@@ -129,13 +130,15 @@ export function RoutePlanner({ map, open, onClose }: {
           const coordinates = data.route.coordinates as Coordinate[];
           const bounds = coordinates.reduce((value, point) => value.extend(point), new LngLatBounds(coordinates[0], coordinates[0]));
           const panel = panelRef.current?.getBoundingClientRect();
-          const {clientWidth:w, clientHeight:h} = map.getContainer();
+          const {clientHeight:h} = map.getContainer();
           const padding = { left: 45, right: 80, top: 48, bottom: 48 };
-          const side = w >= 768 || (w>=540 && w>h);
+          const side = !bottomSheetLayout();
           if (panel && side) padding.left = Math.round(panel.right) + 35;
           if (panel && !side) {
-            padding.top = Math.min(h - 180, Math.round(panel.bottom) + 28);
-            padding.bottom = 64;
+            const sheetHeight = panelRef.current?.parentElement?.offsetHeight ?? panel.height;
+            padding.left = padding.right = 32;
+            padding.top = Math.min(105, Math.round(h * .18));
+            padding.bottom = Math.min(h - padding.top - 60, sheetHeight + 56);
           }
           map.fitBounds(bounds, { padding, maxZoom: 16, duration: 450 });
           fitNextResult.current = false;
@@ -163,7 +166,7 @@ export function RoutePlanner({ map, open, onClose }: {
       {result.summary.walking_distance_m > 0 && <span><i className="lts-key-walking" />Footpath · walk bike</span>}
       {result.summary.unrated_distance_m > 0 && <span><i className="lts-key-unrated" />Cycling · LTS unavailable</span>}
     </div>}
-    {open && <aside ref={panelRef} data-expanded={expanded} className="lts-surface lts-tool-panel lts-panel-open lts-route-planner" aria-label="Route planner" onKeyDown={event => { if (event.key === 'Escape') onClose(); }}>
+    {open && <aside ref={panelRef} data-expanded={expanded} className="lts-surface lts-tool-panel lts-panel-open lts-route-planner" aria-label="Route planner">
     <div className="lts-panel-heading">
       <h2 className="route-title">Plan a route</h2>
       <button className="route-fold" type="button" aria-label="Route settings and stops" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
