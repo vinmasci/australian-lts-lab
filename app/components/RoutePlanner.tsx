@@ -3,6 +3,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { LngLatBounds, type GeoJSONSource, type Map, type MapMouseEvent } from 'maplibre-gl';
 import { ChevronDown, ArrowDownUp, Loader2, Redo2, Trash2, Undo2, X } from 'lucide-react';
+import { RideStyle } from './RideStyle';
 import { regionAt } from '@/lib/national-map';
 import { ltsAppPath } from '@/lib/client-path';
 import { LTS_ROUTE_PROFILES, type LtsRoutingProfile } from '@/lib/lts-route-profiles';
@@ -172,7 +173,10 @@ export function RoutePlanner({ map, open, onClose }: {
       </button><button type="button" onClick={onClose} aria-label="Close route planner"><X size={20} /></button></div>
     {error && <p className="route-compact-error">{error}</p>}
     <div className="lts-panel-body">
-      <div className="lts-route-profile"><label htmlFor="lts-route-profile">Ride style</label><select id="lts-route-profile" value={profile} onChange={event => { fitNextResult.current = true; setProfile(event.target.value as LtsRoutingProfile); }}>{Object.entries(LTS_ROUTE_PROFILES).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}</select><p>{activeProfile.description}</p></div>
+      <RideStyle key={String(expanded)} profile={profile} onChange={choice => {
+        fitNextResult.current = true;
+        setProfile(choice);
+      }} />
       <div aria-live="polite" aria-atomic="true" aria-busy={loading}>
         {loading && <p className="lts-route-status"><Loader2 size={18} className="animate-spin" />Calculating your route…</p>}
         {error && <p className="lts-route-error" role="alert">{error}</p>}
