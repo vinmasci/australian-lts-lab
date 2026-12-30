@@ -8,12 +8,11 @@ import {
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
-  signInWithPopup,
   signOut,
   type User,
 } from 'firebase/auth';
 import { Bike, Check, ChevronLeft, CircleHelp, Loader2, LogIn, LogOut, Mail, UserRound, Vote, X } from 'lucide-react';
-import { ausbugAuth } from '@/lib/firebase-review-client';
+import { ausbugAuth, signInWithAusbugPopup } from '@/lib/firebase-review-client';
 import { ltsAppPath } from '@/lib/client-path';
 import {
   LTS_VOTE_COLOURS,
@@ -96,6 +95,8 @@ export function SegmentVote({ segment, segments, onSavingChange, onPublished, on
   const [note, setNote] = useState('');
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [authDelayed, setAuthDelayed] = useState(false);
+  const [authAttempt, setAuthAttempt] = useState(0);
   const [authMode, setAuthMode] = useState<AuthMode>('choice');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -114,10 +115,24 @@ export function SegmentVote({ segment, segments, onSavingChange, onPublished, on
     [choice, segment.currentLts, segment.maxspeed],
   );
 
-  useEffect(() => onAuthStateChanged(ausbugAuth, (currentUser) => {
-    setUser(currentUser);
-    setAuthReady(true);
-  }), []);
+  useEffect(() => {
+    let active = true;
+    const delayed = () => { if (active) setAuthDelayed(true); };
+    const timer = window.setTimeout(delayed, 8000);
+    // Keep listening for a late result. A timeout doesn't mean the rider signed out.
+    const unsubscribe = onAuthStateChanged(ausbugAuth, (currentUser) => {
+      if (!active) return;
+      window.clearTimeout(timer);
+      setUser(currentUser);
+      setAuthReady(true);
+      setAuthDelayed(false);
+    }, delayed);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [authAttempt]);
 
   useEffect(() => {
     if (!authReady) return undefined;
@@ -241,7 +256,7 @@ export function SegmentVote({ segment, segments, onSavingChange, onPublished, on
         provider.addScope('email');
         provider.addScope('name');
       }
-      await signInWithPopup(ausbugAuth, provider);
+      await signInWithAusbugPopup(provider);
     } catch (caught) {
       setAuthError(authMessage(caught, `${method === 'google' ? 'Google' : 'Apple'} sign-in could not be completed.`));
     } finally {
@@ -321,8 +336,16 @@ export function SegmentVote({ segment, segments, onSavingChange, onPublished, on
       {!loading && summary.total > 0 && <p className="mt-1 text-sm">{Object.entries(summary.counts).filter(([, count]) => count > 0).map(([level, count]) => `LTS ${level}: ${count}`).join(' · ')}</p>}
       {!loading && summary.total > 0 && !summary.publicContributions.length && <p className="mt-1 text-sm">Voter names are not available in this public record.</p>}
       {error && <p role="alert" className="mt-2 text-sm text-rose-700">{error}</p>}
-      {!authReady ? (
-        <div className="mt-3 flex items-center gap-2 text-xs text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Checking your AusBUG account…</div>
+      {!authReady && authDelayed ? (
+        <div className="mt-3 text-sm" role="status">
+          <p>We couldn’t confirm your AusBUG account yet. Check your connection and try again.</p>
+          <button type="button" className="lts-account-retry" onClick={() => {
+            setAuthDelayed(false);
+            setAuthAttempt(attempt => attempt + 1);
+          }}>Retry account check</button>
+        </div>
+      ) : !authReady ? (
+        <div role="status" className="mt-3 flex items-center gap-2 text-xs text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Checking your AusBUG account…</div>
       ) : !user ? (
         <div className="lts-vote-auth">
           <p className="text-xs font-bold text-white">Sign in to contribute</p>

@@ -9,12 +9,11 @@ import {
   OAuthProvider,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
-  signInWithPopup,
   signOut,
   type User,
 } from 'firebase/auth';
 import { Bike, Check, ChevronLeft, ExternalLink, Loader2, LogIn, LogOut, Mail, RefreshCw, ShieldCheck, X } from 'lucide-react';
-import { reviewAuth } from '@/lib/firebase-review-client';
+import { reviewAuth, signInWithAusbugPopup } from '@/lib/firebase-review-client';
 import { ltsAppPath } from '@/lib/client-path';
 import {
   LTS_VOTE_COLOURS,
@@ -244,7 +243,7 @@ export function ReviewQueue() {
         provider.addScope('email');
         provider.addScope('name');
       }
-      await signInWithPopup(reviewAuth, provider);
+      await signInWithAusbugPopup(provider);
     } catch (caught) {
       setError(authMessage(caught, `${method === 'google' ? 'Google' : 'Apple'} sign-in could not be completed.`));
     } finally {

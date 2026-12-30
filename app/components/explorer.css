@@ -21,7 +21,7 @@ main.explorer{
 .explorer :is(.explorer-actions,.explorer-tools) svg{width:23px;height:23px;stroke-width:2.55}
 .explorer :is(.explorer-actions,.explorer-tools)>button:hover,.explorer .explorer-tools .lts-more>summary:hover{background:#fffef8}
 .explorer :is(.explorer-actions,.explorer-tools)>button[aria-expanded=true],.explorer .explorer-tools .lts-more[open]>summary{background:var(--sun)}
-.explorer-tools{position:absolute;z-index:15;right:max(18px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top),calc(40% - 140px));display:grid;gap:10px}
+.explorer-tools{position:absolute;z-index:15;right:max(18px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top),calc(40% - 112px));display:grid;gap:10px}
 .explorer-tools>button,.explorer-tools .lts-more>summary{padding:0;width:46px;height:46px;border-radius:15px;list-style:none}
 .explorer-tools>button:active,.explorer-tools .lts-more>summary:active{transform:translateY(2px)}
 .explorer-tools>button:nth-child(3){margin:5px 0}
@@ -122,7 +122,7 @@ main.explorer{
  .explorer .lts-guide{animation:sheet-enter 340ms var(--settle)}
  .explorer .route-fold svg{transition:transform 180ms var(--settle)}
  .explorer .lts-more[open] .lts-more-menu{animation:menu-enter 170ms var(--settle)}
- .explorer #lts-about-dialog,.explorer .lts-route-map-key{animation:panel-fade 150ms ease-out}
+ .explorer .lts-route-map-key{animation:panel-fade 150ms ease-out}
  .explorer :is(.lts-disclosure,.feed-details)::details-content{transition:opacity 175ms ease-out}
  .explorer :is(.lts-disclosure,.feed-details):not([open])::details-content{opacity:0}
  @keyframes sheet-enter{
@@ -267,10 +267,11 @@ main.explorer {
 
 /* The highlight moves independently of the labels, including across two tabs. */
 @supports selector(:has(*)){
- .explorer-actions{--tabs:3;--slot:0;isolation:isolate}
- .explorer-actions:has(>button:nth-child(2):last-child){--tabs:2}
+ .explorer-actions{--tabs:4;--slot:0;isolation:isolate}
+ .explorer-actions:has(>button:nth-child(3):last-child){--tabs:3}
  .explorer-actions:has(>button:nth-child(2)[aria-expanded=true]){--slot:1}
  .explorer-actions:has(>button:nth-child(3)[aria-expanded=true]){--slot:2}
+ .explorer-actions:has(>button:nth-child(4)[aria-expanded=true]){--slot:3}
  .explorer-actions::before{
   content:"";position:absolute;inset:4px auto 4px 4px;width:calc((100% - 8px) / var(--tabs));
   border-radius:22px;pointer-events:none;background:var(--sun);opacity:0;scale:.82;
@@ -415,13 +416,13 @@ main.explorer {
   --inset:max(12px,env(safe-area-inset-left));
  }
  main.explorer .explorer-stack{
-  inset:auto 0 var(--under);margin-inline:auto;width:min(310px,calc(100% - var(--edge) - var(--inset)));
+  inset:auto 0 var(--under);margin-inline:auto;width:min(366px,calc(100% - var(--edge) - var(--inset)));
   height:auto;max-height:none;transition:none;box-shadow:0 4px 0 var(--ink),0 5px 20px #103c3540;
  }
- .explorer .explorer-stack .explorer-actions button{height:52px;font-size:13px;gap:3px}
+ .explorer .explorer-stack .explorer-actions button{height:52px;font-size:clamp(11px,3.3vw,13px);gap:3px}
  .explorer .explorer-actions svg{width:22px;height:22px}
  .explorer .explorer-tools{
-  inset:max(14px,env(safe-area-inset-top),calc(43% - 133px)) var(--edge) auto auto;gap:9px
+  inset:max(14px,env(safe-area-inset-top),calc(43% - 106px)) var(--edge) auto auto;gap:9px
  }
  .explorer .lts-lga-badge{bottom:calc(var(--dock) + 15px)}
  .explorer .maplibregl-ctrl-bottom-right{
@@ -492,3 +493,22 @@ main.explorer {
   @keyframes dock-return{from{opacity:0;transform:translateY(10px)}}
  }
 }
+
+/* Guide uses the same scrolling surface and sticky heading as Map display. */
+.explorer .explorer-stack .lts-guide{max-width:none}
+.explorer .lts-guide .lts-about-content{padding:2px 16px 20px;color:var(--ink);font-size:14px;line-height:1.45}
+.explorer .lts-guide .lts-about-content > section:first-child .grid{grid-template-columns:minmax(0,1fr);margin-top:8px}
+.explorer .lts-guide .lts-about-content > section:first-child .grid > div{padding:7px 0;gap:11px}
+.explorer .lts-guide .lts-about-content > section:first-child .grid p{color:var(--lts-muted);font-size:13px;line-height:1.3}
+.explorer .lts-guide .lts-about-content > section:first-child .grid p:first-child{font-size:14px;color:var(--ink);font-weight:800}
+.explorer .lts-guide .lts-about-content .lts-score-badge{width:38px;height:38px;border-radius:11px;font-size:14px}
+.explorer .lts-guide .lts-about-content :is(h3,h4,summary){color:var(--ink)}
+.explorer .lts-guide .lts-about-content .about-detail > summary{font-size:14px;min-height:46px}
+.explorer .lts-guide .lts-about-content .lts-guide-action{background:var(--sun);color:white;border-radius:12px;min-height:44px;font-weight:700;font-size:14px}
+.explorer .lts-guide footer{border-color:var(--lts-line);color:var(--lts-muted);font-size:12px}
+.explorer .lts-guide .lts-about-content .about-subdetail{padding:10px}
+.explorer .lts-guide .about-score-steps li{grid-template-columns:1.5rem minmax(0,1fr);padding:10px}
+@media (max-width:700px),(max-width:940px) and (orientation:portrait){
+ main.explorer .explorer-stack[data-open=true]:has(.lts-guide){max-height: min(72dvh,calc(100dvh - 96px - env(safe-area-inset-top)))}
+}
+.explorer .lts-account-retry{margin-top:10px;padding:8px 16px;min-height:44px;border-radius:12px;color:white;background:var(--sun);font-weight:700}

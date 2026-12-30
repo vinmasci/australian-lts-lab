@@ -6,7 +6,6 @@ import {
   OAuthProvider,
   onAuthStateChanged,
   signInWithEmailAndPassword,
-  signInWithPopup,
   type User,
 } from 'firebase/auth';
 import { Check, Loader2, Mail, PersonStanding, Signpost } from 'lucide-react';
@@ -17,7 +16,7 @@ import {
   type DismountReportSegment,
   type DismountReportSummary,
 } from '@/lib/dismount-reporting';
-import { ausbugAuth } from '@/lib/firebase-review-client';
+import { ausbugAuth, signInWithAusbugPopup } from '@/lib/firebase-review-client';
 import { ltsAppPath } from '@/lib/client-path';
 
 const EMPTY_SUMMARY: DismountReportSummary = {
@@ -96,7 +95,7 @@ export function DismountReport({ segment }: { segment: DismountReportSegment }) 
         provider.addScope('email');
         provider.addScope('name');
       }
-      await signInWithPopup(ausbugAuth, provider);
+      await signInWithAusbugPopup(provider);
     } catch (caught) {
       setError(authenticationMessage(caught));
     } finally {
