@@ -511,4 +511,3 @@ main.explorer {
 @media (max-width:700px),(max-width:940px) and (orientation:portrait){
  main.explorer .explorer-stack[data-open=true]:has(.lts-guide){max-height: min(72dvh,calc(100dvh - 96px - env(safe-area-inset-top)))}
 }
-.explorer .lts-account-retry{margin-top:10px;padding:8px 16px;min-height:44px;border-radius:12px;color:white;background:var(--sun);font-weight:700}

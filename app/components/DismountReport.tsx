@@ -4,9 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   GoogleAuthProvider,
   OAuthProvider,
-  onAuthStateChanged,
   signInWithEmailAndPassword,
-  type User,
 } from 'firebase/auth';
 import { Check, Loader2, Mail, PersonStanding, Signpost } from 'lucide-react';
 import {
@@ -16,7 +14,8 @@ import {
   type DismountReportSegment,
   type DismountReportSummary,
 } from '@/lib/dismount-reporting';
-import { ausbugAuth, signInWithAusbugPopup } from '@/lib/firebase-review-client';
+import { useContributionSession } from './useContributionSession';
+import { signInWithAusbugPopup } from '@/lib/firebase-review-client';
 import { ltsAppPath } from '@/lib/client-path';
 
 const EMPTY_SUMMARY: DismountReportSummary = {
@@ -39,8 +38,7 @@ export function DismountReport({ segment }: { segment: DismountReportSegment }) 
   const [summary, setSummary] = useState<DismountReportSummary>(EMPTY_SUMMARY);
   const [observation, setObservation] = useState<DismountObservation | null>(null);
   const [note, setNote] = useState('');
-  const [user, setUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
+  const { auth, user, authReady, temporary, beginSignIn } = useContributionSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(true);
@@ -49,11 +47,6 @@ export function DismountReport({ segment }: { segment: DismountReportSegment }) 
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [website, setWebsite] = useState('');
-
-  useEffect(() => onAuthStateChanged(ausbugAuth, (currentUser) => {
-    setUser(currentUser);
-    setAuthReady(true);
-  }), []);
 
   useEffect(() => {
     if (!authReady) return undefined;
@@ -86,6 +79,7 @@ export function DismountReport({ segment }: { segment: DismountReportSegment }) 
   }, [authReady, segment, user]);
 
   const socialLogin = async (method: 'google' | 'apple') => {
+    if (!beginSignIn()) return;
     setAuthLoading(true);
     setError(null);
     try {
@@ -95,7 +89,7 @@ export function DismountReport({ segment }: { segment: DismountReportSegment }) 
         provider.addScope('email');
         provider.addScope('name');
       }
-      await signInWithAusbugPopup(provider);
+      await signInWithAusbugPopup(provider, auth);
     } catch (caught) {
       setError(authenticationMessage(caught));
     } finally {
@@ -105,10 +99,11 @@ export function DismountReport({ segment }: { segment: DismountReportSegment }) 
 
   const emailLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!beginSignIn()) return;
     setAuthLoading(true);
     setError(null);
     try {
-      await signInWithEmailAndPassword(ausbugAuth, email.trim(), password);
+      await signInWithEmailAndPassword(auth, email.trim(), password);
       setPassword('');
     } catch (caught) {
       setError(authenticationMessage(caught));
@@ -118,7 +113,7 @@ export function DismountReport({ segment }: { segment: DismountReportSegment }) 
   };
 
   const save = async () => {
-    const currentUser = ausbugAuth.currentUser;
+    const currentUser = user === auth.currentUser ? user : null;
     if (!currentUser || observation === null) return;
     setSaving(true);
     setError(null);
@@ -161,17 +156,18 @@ export function DismountReport({ segment }: { segment: DismountReportSegment }) 
         A report does not immediately remove the restriction or assign an LTS. Until it is verified, the map stays grey and routing treats this as a walk-bike link.
       </p>
 
-      {!authReady || loading ? (
+      {!authReady || (loading && user) ? (
         <div className="mt-3 flex items-center gap-2 text-xs text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Loading signage reports…</div>
       ) : !user ? (
         <div className="mt-3 rounded-lg border border-white/10 bg-slate-950/45 p-3">
           <p className="text-xs font-bold text-white">Sign in to report what you saw</p>
+          {temporary && <p className="mt-2 text-xs">This sign-in lasts until you reload or close this tab.</p>}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" onClick={() => void socialLogin('apple')} disabled={authLoading} className="min-h-11 rounded-lg bg-white px-2 text-xs font-bold text-black disabled:opacity-50">Apple</button>
             <button type="button" onClick={() => void socialLogin('google')} disabled={authLoading} className="min-h-11 rounded-lg bg-white px-2 text-xs font-bold text-slate-800 disabled:opacity-50">Google</button>
           </div>
           <form onSubmit={(event) => void emailLogin(event)} className="mt-2 grid gap-2">
-            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="email" placeholder="Email" aria-label="Email" className="min-h-11 rounded-lg border border-white/10 bg-slate-950 px-3 text-xs text-white outline-none focus:border-slate-300/60" />
+            <input type="email" onFocus={() => beginSignIn()} value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="email" placeholder="Email" aria-label="Email" className="min-h-11 rounded-lg border border-white/10 bg-slate-950 px-3 text-xs text-white outline-none focus:border-slate-300/60" />
             <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required autoComplete="current-password" placeholder="Password" aria-label="Password" className="min-h-11 rounded-lg border border-white/10 bg-slate-950 px-3 text-xs text-white outline-none focus:border-slate-300/60" />
             <button type="submit" disabled={authLoading || !email.trim() || !password} className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/15 text-xs font-bold text-white disabled:opacity-50"><Mail className="h-4 w-4" /> Sign in with email</button>
           </form>

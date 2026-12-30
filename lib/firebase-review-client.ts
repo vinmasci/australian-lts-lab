@@ -7,6 +7,8 @@ import {
   browserSessionPersistence,
   indexedDBLocalPersistence,
   initializeAuth,
+  inMemoryPersistence,
+  type Auth,
   signInWithPopup,
   type AuthProvider,
 } from 'firebase/auth';
@@ -31,6 +33,26 @@ export const ausbugAuth = initializeAuth(app, {
 });
 export const reviewAuth = ausbugAuth;
 
-export function signInWithAusbugPopup(provider: AuthProvider) {
-  return signInWithPopup(ausbugAuth, provider, browserPopupRedirectResolver);
+// A separate, memory-only client avoids waiting on the same stalled storage
+// operation. It uses the same Firebase project and never replaces saved sessions.
+export function getTabAuth() {
+  const tabApp = initializeApp(app.options, APP_NAME + '-tab');
+  const tabAuth = initializeAuth(tabApp, { persistence: inMemoryPersistence });
+
+  // Firebase JS 12 still awaits IndexedDB for optional usage telemetry on
+  // every request, even with in-memory auth. Omit that header on the isolated
+  // client only. Recheck this internal hook when upgrading the Firebase SDK.
+  type Heartbeat = { getHeartbeatsHeader: () => Promise<string> };
+  const provider = (tabAuth as Auth & {
+    heartbeatServiceProvider?: { getImmediate?: (options: { optional: true }) => Heartbeat | null };
+  }).heartbeatServiceProvider;
+  const telemetry = provider?.getImmediate?.({ optional: true });
+  if (typeof telemetry?.getHeartbeatsHeader === 'function' && !Object.isFrozen(telemetry)) {
+    telemetry.getHeartbeatsHeader = async () => '';
+  }
+  return tabAuth;
+}
+
+export function signInWithAusbugPopup(provider: AuthProvider, auth: Auth = ausbugAuth) {
+  return signInWithPopup(auth, provider, browserPopupRedirectResolver);
 }

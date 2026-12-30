@@ -1,13 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
-import { ausbugAuth } from '@/lib/firebase-review-client';
+import { useContributionSession } from './useContributionSession';
 import { ltsAppPath } from '@/lib/client-path';
 import { PATH_TYPES, PATH_TYPE_LABELS, type PathType } from '@/lib/path-corrections';
 import type { VoteSegment } from '@/lib/lts-voting';
 
 export function PathCorrection({ segment, onSavingChange, onPublished }: { segment: VoteSegment; onSavingChange: (saving: boolean) => void; onPublished: () => Promise<void> }) {
-  const [user, setUser] = useState<User | null>(null);
+  const { user, auth } = useContributionSession();
   const [pathType, setPathType] = useState<PathType | ''>('');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
@@ -15,7 +14,6 @@ export function PathCorrection({ segment, onSavingChange, onPublished }: { segme
   const [status, setStatus] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => onAuthStateChanged(ausbugAuth, setUser), []);
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
@@ -36,7 +34,7 @@ export function PathCorrection({ segment, onSavingChange, onPublished }: { segme
     return () => { cancelled = true; };
   }, [segment.dataset, segment.segmentId, user]);
   const submit = async () => {
-    if (!user || !pathType) return;
+    if (!user || user !== auth.currentUser || !pathType) return;
     setSaving(true); onSavingChange(true); setError(null);
     try {
       const token = await user.getIdToken();

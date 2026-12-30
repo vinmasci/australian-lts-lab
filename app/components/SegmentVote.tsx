@@ -5,14 +5,13 @@ import { segmentKey, submitSelectedSegments } from '@/lib/lts-multi-select';
 import {
   GoogleAuthProvider,
   OAuthProvider,
-  onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
-  type User,
 } from 'firebase/auth';
 import { Bike, Check, ChevronLeft, CircleHelp, Loader2, LogIn, LogOut, Mail, UserRound, Vote, X } from 'lucide-react';
-import { ausbugAuth, signInWithAusbugPopup } from '@/lib/firebase-review-client';
+import { useContributionSession } from './useContributionSession';
+import { signInWithAusbugPopup } from '@/lib/firebase-review-client';
 import { ltsAppPath } from '@/lib/client-path';
 import {
   LTS_VOTE_COLOURS,
@@ -93,10 +92,7 @@ export function SegmentVote({ segment, segments, onSavingChange, onPublished, on
   const [rideability, setRideability] = useState<RideabilityLevel | null>(null);
   const [rideabilityIssues, setRideabilityIssues] = useState<RideabilityIssue[]>([]);
   const [note, setNote] = useState('');
-  const [user, setUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [authDelayed, setAuthDelayed] = useState(false);
-  const [authAttempt, setAuthAttempt] = useState(0);
+  const { auth, user, authReady, temporary, beginSignIn } = useContributionSession();
   const [authMode, setAuthMode] = useState<AuthMode>('choice');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -114,25 +110,6 @@ export function SegmentVote({ segment, segments, onSavingChange, onPublished, on
     () => choice === null ? null : projectApprovedLts(segment.currentLts, choice, segment.maxspeed),
     [choice, segment.currentLts, segment.maxspeed],
   );
-
-  useEffect(() => {
-    let active = true;
-    const delayed = () => { if (active) setAuthDelayed(true); };
-    const timer = window.setTimeout(delayed, 8000);
-    // Keep listening for a late result. A timeout doesn't mean the rider signed out.
-    const unsubscribe = onAuthStateChanged(ausbugAuth, (currentUser) => {
-      if (!active) return;
-      window.clearTimeout(timer);
-      setUser(currentUser);
-      setAuthReady(true);
-      setAuthDelayed(false);
-    }, delayed);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-      unsubscribe();
-    };
-  }, [authAttempt]);
 
   useEffect(() => {
     if (!authReady) return undefined;
@@ -193,7 +170,7 @@ export function SegmentVote({ segment, segments, onSavingChange, onPublished, on
       setError('Please explain why you chose this LTS rating.');
       return;
     }
-    const currentUser = ausbugAuth.currentUser;
+    const currentUser = user === auth.currentUser ? user : null;
     if (!currentUser) {
       setError('Sign in with an AusBUG account to contribute.');
       return;
@@ -246,6 +223,7 @@ export function SegmentVote({ segment, segments, onSavingChange, onPublished, on
   };
 
   const socialLogin = async (method: 'google' | 'apple') => {
+    if (!beginSignIn()) return;
     setAuthLoading(true);
     setAuthError(null);
     setAuthSuccess(null);
@@ -256,7 +234,7 @@ export function SegmentVote({ segment, segments, onSavingChange, onPublished, on
         provider.addScope('email');
         provider.addScope('name');
       }
-      await signInWithAusbugPopup(provider);
+      await signInWithAusbugPopup(provider, auth);
     } catch (caught) {
       setAuthError(authMessage(caught, `${method === 'google' ? 'Google' : 'Apple'} sign-in could not be completed.`));
     } finally {
@@ -266,11 +244,12 @@ export function SegmentVote({ segment, segments, onSavingChange, onPublished, on
 
   const emailLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!beginSignIn()) return;
     setAuthLoading(true);
     setAuthError(null);
     setAuthSuccess(null);
     try {
-      await signInWithEmailAndPassword(ausbugAuth, email.trim(), password);
+      await signInWithEmailAndPassword(auth, email.trim(), password);
       setPassword('');
     } catch (caught) {
       setAuthError(authMessage(caught, 'Email sign-in could not be completed.'));
@@ -281,11 +260,12 @@ export function SegmentVote({ segment, segments, onSavingChange, onPublished, on
 
   const sendReset = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!beginSignIn()) return;
     setAuthLoading(true);
     setAuthError(null);
     setAuthSuccess(null);
     try {
-      await sendPasswordResetEmail(ausbugAuth, email.trim());
+      await sendPasswordResetEmail(auth, email.trim());
       setAuthSuccess('Password reset email sent. Check your inbox.');
     } catch (caught) {
       setAuthError(authMessage(caught, 'The reset email could not be sent.'));
@@ -295,7 +275,7 @@ export function SegmentVote({ segment, segments, onSavingChange, onPublished, on
   };
 
   const logout = async () => {
-    await signOut(ausbugAuth);
+    await signOut(auth);
     setAuthMode('choice');
     setPassword('');
     setAuthError(null);
@@ -336,20 +316,14 @@ export function SegmentVote({ segment, segments, onSavingChange, onPublished, on
       {!loading && summary.total > 0 && <p className="mt-1 text-sm">{Object.entries(summary.counts).filter(([, count]) => count > 0).map(([level, count]) => `LTS ${level}: ${count}`).join(' · ')}</p>}
       {!loading && summary.total > 0 && !summary.publicContributions.length && <p className="mt-1 text-sm">Voter names are not available in this public record.</p>}
       {error && <p role="alert" className="mt-2 text-sm text-rose-700">{error}</p>}
-      {!authReady && authDelayed ? (
-        <div className="mt-3 text-sm" role="status">
-          <p>We couldn’t confirm your AusBUG account yet. Check your connection and try again.</p>
-          <button type="button" className="lts-account-retry" onClick={() => {
-            setAuthDelayed(false);
-            setAuthAttempt(attempt => attempt + 1);
-          }}>Retry account check</button>
-        </div>
-      ) : !authReady ? (
+      {!authReady ? (
         <div role="status" className="mt-3 flex items-center gap-2 text-xs text-slate-400"><Loader2 className="h-4 w-4 animate-spin" /> Checking your AusBUG account…</div>
       ) : !user ? (
         <div className="lts-vote-auth">
           <p className="text-xs font-bold text-white">Sign in to contribute</p>
-          <p className="mt-1 text-[11px] leading-relaxed text-slate-400">Use the same Apple, Google or email account you use with AusBUG.</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{temporary
+            ? 'Your saved sign-in is taking a while. You can use your usual AusBUG account here until you reload or close this tab.'
+            : 'Use the same Apple, Google or email account you use with AusBUG.'}</p>
           {authMode === 'choice' ? (
             <div className="lts-auth-options">
               <button type="button" onClick={() => void socialLogin('apple')} disabled={authLoading} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-white px-3 text-sm font-bold text-black hover:bg-slate-100 disabled:opacity-50">
@@ -360,7 +334,7 @@ export function SegmentVote({ segment, segments, onSavingChange, onPublished, on
                 {authLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" /><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" /><path fill="#FBBC05" d="M5.84 14.09A6.6 6.6 0 0 1 5.49 12c0-.73.13-1.43.35-2.09V7.07H2.18A11 11 0 0 0 1 12c0 1.78.43 3.45 1.18 4.93l3.66-2.84z" /><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" /></svg>}
                 Continue with Google
               </button>
-              <button type="button" onClick={() => { setAuthMode('email'); setAuthError(null); setAuthSuccess(null); }} disabled={authLoading} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-white/15 px-3 text-sm font-bold text-white hover:bg-white/10 disabled:opacity-50"><Mail className="h-4 w-4" /> Continue with email</button>
+              <button type="button" onClick={() => { if (!beginSignIn()) return; setAuthMode('email'); setAuthError(null); setAuthSuccess(null); }} disabled={authLoading} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-white/15 px-3 text-sm font-bold text-white hover:bg-white/10 disabled:opacity-50"><Mail className="h-4 w-4" /> Continue with email</button>
             </div>
           ) : authMode === 'email' ? (
             <form onSubmit={(event) => void emailLogin(event)} className="mt-3 space-y-2.5">
@@ -538,6 +512,7 @@ export function SegmentVote({ segment, segments, onSavingChange, onPublished, on
               <summary>Contributing as <strong>{user.displayName || 'AusBUG rider'}</strong></summary>
               {user.email && <p>{user.email}</p>}
               <p>Your email is private.</p>
+              {temporary && <p>This sign-in ends when you reload or close the tab.</p>}
             </details>
             <button type="button" onClick={() => void logout()} className="flex min-h-9 items-center gap-1 rounded-md border border-white/10 px-2 text-[11px] font-semibold text-slate-300 hover:bg-white/10"><LogOut className="h-3.5 w-3.5" /> Sign out</button>
           </div>
