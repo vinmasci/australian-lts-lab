@@ -9,7 +9,7 @@ type Session = {
 
 // One session for all contribution panels, even when switching roads.
 // The saved session can recover until the rider chooses a sign-in method.
-export function createContributionSession(saved: Auth, getTabAuth: () => Auth, delayMs = 4000) {
+export function createContributionSession(saved: Auth, getTabAuth: (preparePopup: boolean) => Auth, delayMs = 4000, popupWaitMs = 3000) {
   const initial: Session = { auth: saved, user: null, authReady: false, temporary: false };
   const listeners = new Set<() => void>();
   let current = initial;
@@ -27,8 +27,21 @@ export function createContributionSession(saved: Auth, getTabAuth: () => Auth, d
     started = true;
     function offerTab() {
       if (current.authReady || stopTab) return;
-      const tab = getTabAuth();
+      const tab = getTabAuth(true);
+      // Keep email available even if a content blocker stalls the popup iframe.
+      let expired = false;
+      const fallback = setTimeout(() => {
+        if (current.authReady) return;
+        expired = true;
+        stopTab?.();
+        const email = getTabAuth(false);
+        stopTab = email.onAuthStateChanged(user => {
+          if (!current.authReady || current.auth === email) publish(email, user);
+        });
+      }, popupWaitMs);
       stopTab = tab.onAuthStateChanged(user => {
+        if (expired) return;
+        clearTimeout(fallback);
         if (!current.authReady || current.auth === tab) publish(tab, user);
       });
     }

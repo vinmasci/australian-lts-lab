@@ -69,3 +69,21 @@ test('a late saved account cannot replace a chosen tab identity or undo sign-out
   assert.equal(session.getSnapshot().user, null);
   assert.equal(session.getSnapshot().auth, tab.auth);
 });
+
+test('a stalled popup helper cannot block email or replace a chosen email session', async () => {
+  const saved = client();
+  const popup = client();
+  const email = client();
+  const session = createContributionSession(saved.auth, warm => warm ? popup.auth : email.auth, 0, 0);
+  session.subscribe(() => {});
+  await wait(0); // Saved session times out.
+  await wait(0); // Popup preparation times out on the next turn.
+  assert.equal(popup.subscribed(), false);
+  email.deliver(null);
+  assert.equal(session.beginSignIn(email.auth), true);
+  popup.deliver('late');
+  saved.deliver('saved');
+  email.deliver('chosen');
+  assert.equal(session.getSnapshot().user?.uid, 'chosen');
+  assert.equal(session.getSnapshot().auth, email.auth);
+});

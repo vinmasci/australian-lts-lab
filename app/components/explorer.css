@@ -468,7 +468,7 @@ main.explorer {
  }
  .explorer:has(.lts-road-panel :is(input,textarea):focus) .lts-road-heading{position:relative}
  main.explorer[data-keyboard] .explorer-stack[data-open=true],
- main.explorer .explorer-stack[data-open=true]:has(:is(input,textarea):focus){
+ main.explorer .explorer-stack[data-open=true]:has(:is(input:not([type=checkbox],[type=range],[type=radio]),textarea):focus){
   max-height:calc(var(--available,100dvh) - 20px - env(safe-area-inset-top));
   bottom:max(0px,calc(100dvh - var(--available,100dvh) - var(--viewport-offset,0px)))
  }
@@ -510,4 +510,31 @@ main.explorer {
 .explorer .lts-guide .about-score-steps li{grid-template-columns:1.5rem minmax(0,1fr);padding:10px}
 @media (max-width:700px),(max-width:940px) and (orientation:portrait){
  main.explorer .explorer-stack[data-open=true]:has(.lts-guide){max-height: min(72dvh,calc(100dvh - 96px - env(safe-area-inset-top)))}
+}
+
+/* One legend and a common set of visibility controls for both sheets. */
+.explorer .guide-key-heading{display:flex;gap:6px;align-items:center;justify-content:space-between}
+.explorer .guide-key-heading h3,.explorer .map-symbols h3{font-size:16px;font-weight:800;line-height:1.25}
+.explorer .guide-key-heading button{color:var(--sun);font-weight:750;font-size:13px;min-height:44px;white-space:nowrap}
+.explorer .map-symbols{scroll-margin-top:68px;margin-top:12px;border-top:1px solid var(--lts-line);padding:16px 0 6px}
+.explorer .map-symbols h3{margin-bottom:6px}
+.explorer .map-symbols>p,.explorer .map-symbol>span>span{color:var(--lts-muted);font-size:13px;line-height:1.4}
+.explorer .map-symbols>p{margin:0 0 6px}
+.explorer .map-symbol{display:flex;align-items:center;gap:10px;min-height:48px;padding:7px 0;line-height:1.3}
+.explorer label.map-symbol{cursor:pointer}
+.explorer .map-symbol>span{flex:1;min-width:0}
+.explorer .map-symbol strong{font-size:14px;font-weight:750;color:var(--ink);display:block}
+.explorer .map-symbol>span>span{display:block;margin-top:2px}
+.explorer .map-symbol .map-sample{width:44px;height:30px;flex:none;border-radius:8px;background:#eeede5}
+.explorer .map-symbol input[role=switch]{appearance:none;cursor:pointer;flex:none;width:36px;height:22px;margin:0;padding:3px;border:0;border-radius:18px;background:#748884}
+.explorer .map-symbol input[role=switch]:checked{background:var(--sun)}
+.explorer .map-symbol input[role=switch]:before{content:"";display:block;width:16px;height:16px;border-radius:50%;background:white}
+.explorer .map-symbol input[role=switch]:checked:before{transform:translateX(14px)}
+.explorer .map-symbol input[role=switch]:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.explorer .road-data-note{font-size:13px;line-height:1.45;font-weight:750;color:var(--sun);margin-bottom:8px}
+@media (prefers-reduced-motion:no-preference){.explorer .map-symbol input[role=switch]:before{transition:transform 140ms ease-out}}
+@media (forced-colors:active){.explorer .map-symbol input[role=switch]{appearance:auto}.explorer .map-symbol input[role=switch]:before{display:none}}
+
+@media (max-width:700px),(max-width:940px) and (orientation:portrait){
+ .explorer .map-symbols{scroll-margin-top:0}
 }

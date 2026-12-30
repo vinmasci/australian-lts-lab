@@ -13,7 +13,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { Bike, Check, ChevronLeft, ExternalLink, Loader2, LogIn, LogOut, Mail, RefreshCw, ShieldCheck, X } from 'lucide-react';
-import { reviewAuth, signInWithAusbugPopup } from '@/lib/firebase-review-client';
+import { reviewAuth, popupErrorMessage, signInWithAusbugPopup } from '@/lib/firebase-review-client';
 import { ltsAppPath } from '@/lib/client-path';
 import {
   LTS_VOTE_COLOURS,
@@ -50,6 +50,8 @@ type AuthMode = 'choice' | 'email' | 'reset';
 
 function authMessage(error: unknown, fallback: string): string {
   const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
+  const popupMessage = popupErrorMessage(code);
+  if (popupMessage) return popupMessage;
   if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') return 'The email or password is incorrect.';
   if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return 'Sign-in was cancelled.';
   if (code === 'auth/too-many-requests') return 'Too many attempts. Please wait and try again.';

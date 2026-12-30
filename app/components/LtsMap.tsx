@@ -8,6 +8,7 @@ import { ExternalLink, Info, Layers3, Loader2, LocateFixed, MapPin, Search, X } 
 import { nationalTiles, regionAt, watchCoverage } from '@/lib/national-map';
 import { Minus, Plus, Navigation, BookOpen, Ellipsis, UsersRound } from 'lucide-react';
 import './explorer.css';
+import { MapSymbols, PATH_COLOURS } from './MapSymbols';
 import { bottomSheetLayout, useMobileSheet } from './mobileSheet';
 import { closestRoads } from '@/lib/map-picking';
 import { RoutePlanner } from '@/app/components/RoutePlanner';
@@ -798,7 +799,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
           minzoom: 9,
           layout: { 'line-cap': 'butt', 'line-join': 'round' },
           paint: {
-            'line-color': '#a855f7',
+            'line-color': PATH_COLOURS.mtb,
             'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.8, 12, 1.7, 15, 3.2, 18, 5.5],
             'line-opacity': 0.45,
             'line-dasharray': [1.1, 1.25],
@@ -827,7 +828,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
           minzoom: 11,
           layout: { 'line-cap': 'butt', 'line-join': 'round' },
           paint: {
-            'line-color': '#ec4899',
+            'line-color': PATH_COLOURS.unconfirmed,
             'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.9, 14, 2.4, 18, 5.5],
             'line-opacity': 0.45,
             'line-dasharray': [1.1, 1.25],
@@ -856,7 +857,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
           minzoom: 11,
           layout: { 'line-cap': 'butt', 'line-join': 'round', visibility: 'none' },
           paint: {
-            'line-color': '#475569',
+            'line-color': PATH_COLOURS.act,
             'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.9, 14, 2.4, 18, 5.5],
             'line-opacity': 0.55,
             'line-dasharray': [1.1, 1.25],
@@ -885,7 +886,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
           minzoom: 10,
           layout: { 'line-cap': 'butt', 'line-join': 'round', visibility: 'none' },
           paint: {
-            'line-color': '#6b7280',
+            'line-color': PATH_COLOURS.walk,
             'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.2, 14, 3.2, 18, 7],
             'line-opacity': 0.98,
             'line-dasharray': [1.5, 1],
@@ -1360,6 +1361,16 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
     setMapPanelExpanded(panel === 'layers');
     setShowAbout(panel === 'guide');
   };
+  const mapSymbols = (guide: boolean) => (
+    <MapSymbols guide={guide} roadColour={LTS_COLOURS[2]} layers={{
+      inferred: [showLowConfidence, setShowLowConfidence],
+      crossing: workshopMode ? undefined : [showCrossings, setShowCrossings],
+      unconfirmed: [showUnverifiedTrails, setShowUnverifiedTrails],
+      mtb: [showMtbTrails, setShowMtbTrails],
+      walk: [showDismountLinks, setShowDismountLinks],
+      act: datasetKey === 'act' ? [showActAccessOnlyTrails, setShowActAccessOnlyTrails] : undefined,
+    }} />
+  );
   const sheetOpen = searchExpanded || sidebarOpen || activityOpen || showAbout;
   const sheet = useMobileSheet(sheetContent, () => {
     if (selectionSavingRef.current) return;
@@ -1520,7 +1531,8 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
                   <span>{LTS_LABELS[level]}</span>
                 </label>)}
               </div>
-              {workshopMode?<><label className="lts-option-row"><span>Workshop crossing signs &amp; refuges</span><input type="checkbox" checked={showWorkshopCrossings} onChange={event=>{setShowWorkshopCrossings(event.target.checked);setShowCrossings(false);}} /></label><p className="lts-muted-note">Small dots when zoomed out; signs appear as you zoom into street detail.</p><div className="workshop-crossing-legend" aria-label="Workshop crossing legend">{Object.entries(WORKSHOP_CROSSING_STYLES).map(([kind,style])=><div key={kind}><span className="workshop-legend-sign" role="img" aria-label={style.title} style={{backgroundImage:`url(${ltsAppPath('/data/workshop/'+style.image)})`}} /><span className="workshop-legend-dot" style={{backgroundColor:style.color}} /><span>{style.title}</span></div>)}</div></>:<label className="lts-option-row"><span>Crossing points</span><input type="checkbox" checked={showCrossings} onChange={event=>setShowCrossings(event.target.checked)} /></label>}
+              {workshopMode?<><label className="lts-option-row"><span>Workshop crossing signs &amp; refuges</span><input type="checkbox" checked={showWorkshopCrossings} onChange={event=>{setShowWorkshopCrossings(event.target.checked);setShowCrossings(false);}} /></label><p className="lts-muted-note">Small dots when zoomed out; signs appear as you zoom into street detail.</p><div className="workshop-crossing-legend" aria-label="Workshop crossing legend">{Object.entries(WORKSHOP_CROSSING_STYLES).map(([kind,style])=><div key={kind}><span className="workshop-legend-sign" role="img" aria-label={style.title} style={{backgroundImage:`url(${ltsAppPath('/data/workshop/'+style.image)})`}} /><span className="workshop-legend-dot" style={{backgroundColor:style.color}} /><span>{style.title}</span></div>)}</div></>:null}
+              {mapSymbols(false)}
               <label className="lts-option-row"><span>Satellite imagery</span><input type="checkbox" checked={satelliteEnabled} disabled={!MAPBOX_PUBLIC_TOKEN} onChange={event => setSatelliteEnabled(event.target.checked)} /></label>
               {satelliteEnabled && MAPBOX_PUBLIC_TOKEN && <div className="lts-opacity-control">
                 <label htmlFor="satellite-opacity">Image opacity <span>{Math.round(satelliteOpacity * 100)}%</span></label>
@@ -1528,44 +1540,6 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
               </div>}
               {!MAPBOX_PUBLIC_TOKEN && <p className="lts-muted-note">Satellite imagery is unavailable in this preview.</p>}
               {!workshopMode&&datasetKey==='victoria'&&<LgaFocusControl focus={lgaFocus} disabled={selectionSaving} onSelect={id=>{startupInteractionRef.current=true;clearRoadSelection();setMapPanelExpanded(false);lgaFocus.select(id);}} onFit={()=>{setMapPanelExpanded(false);lgaFocus.fit();}} />}
-              <details className="lts-disclosure"><summary>More map layers</summary><div className="lts-extra-layers">
-        <label className="flex cursor-pointer items-center gap-3 px-2 py-1.5 text-sm">
-          <input type="checkbox" checked={showLowConfidence} onChange={(event) => setShowLowConfidence(event.target.checked)} className="h-4 w-4" />
-          <span className="w-8 shrink-0 rounded-full border-t-[6px] border-dashed border-green-500" /> Inferred / low-confidence roads
-        </label>
-        <label className="flex cursor-pointer items-center gap-3 px-2 py-1.5 text-sm">
-          <input type="checkbox" checked={showDismountLinks} onChange={(event) => setShowDismountLinks(event.target.checked)} className="h-4 w-4" />
-          <span className="relative h-1.5 w-8 shrink-0 rounded-full bg-white"><span className="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t-2 border-dashed border-slate-500" /></span>
-          <span>Dismount / walk-bike links (optional)</span>
-        </label>
-        <div className="grid grid-cols-[1rem_2rem_minmax(0,1fr)] items-center gap-3 px-2 py-1.5 text-sm text-slate-200">
-          <span className="h-4 w-4" aria-hidden="true" />
-          <span className="relative h-1.5 w-8 rounded-full bg-white"><span className="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t-2 border-dashed border-blue-500" /></span>
-          <span>Known unsealed (LTS-coloured dashes)</span>
-        </div>
-        <label className="grid cursor-pointer grid-cols-[1rem_2rem_minmax(0,1fr)] items-center gap-3 px-2 py-1.5 text-sm">
-          <input type="checkbox" checked={showMtbTrails} onChange={(event) => setShowMtbTrails(event.target.checked)} className="h-4 w-4" />
-          <span className="w-8 rounded-full border-t-[6px] border-dashed border-purple-500" />
-          <span>OSM-tagged MTB trail</span>
-        </label>
-        <label className="grid cursor-pointer grid-cols-[1rem_2rem_minmax(0,1fr)] items-center gap-3 px-2 py-1.5 text-sm">
-          <input type="checkbox" checked={showUnverifiedTrails} onChange={(event) => setShowUnverifiedTrails(event.target.checked)} className="h-4 w-4" />
-          <span className="w-8 rounded-full border-t-[6px] border-dashed border-pink-500" />
-          <span>Cycling suitability not confirmed</span>
-        </label>
-        {datasetKey === 'act' && (
-          <label className="grid cursor-pointer grid-cols-[1rem_2rem_minmax(0,1fr)] items-center gap-3 px-2 py-1.5 text-sm">
-            <input
-              type="checkbox"
-              checked={showActAccessOnlyTrails}
-              onChange={(event) => setShowActAccessOnlyTrails(event.target.checked)}
-              className="h-4 w-4"
-            />
-            <span className="relative h-1.5 w-8 rounded-full bg-white"><span className="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t-2 border-dashed border-slate-600" /></span>
-            <span>Ordinary ACT paths &amp; forestry tracks</span>
-          </label>
-        )}
-              </div></details>
               <details className="lts-disclosure"><summary>Data coverage &amp; freshness</summary>
         {metadata && (
           <div className="mt-3 text-[11px] leading-relaxed text-slate-500">
@@ -1600,10 +1574,18 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
           </div>
           </div>
           <div className="lts-road-body">
+          {(selected.confidence === 'low' || propertyIsTrue(selected.lanes_inferred) || propertyIsTrue(selected.speed_inferred) || propertyIsTrue(selected.is_unsealed)) && (
+            <p className="road-data-note">{[
+              selected.confidence === 'low' && 'Low confidence',
+              propertyIsTrue(selected.speed_inferred) && 'Speed inferred',
+              propertyIsTrue(selected.lanes_inferred) && 'Lane count inferred',
+              propertyIsTrue(selected.is_unsealed) && 'Unsealed',
+            ].filter(Boolean).join(' · ')}</p>
+          )}
           <p className="lts-road-summary">{String(selected.reason || 'Select the details below to explore this score.')}</p>
           <dl className="lts-road-facts">
             {selected.surface && <div><dt>Surface</dt><dd>{String(selected.surface).replaceAll('_', ' ')}</dd></div>}
-            {selected.maxspeed && <div><dt>Speed{selected.speed_inferred ? ' · inferred' : ''}</dt><dd>{String(selected.maxspeed)} km/h</dd></div>}
+            {selected.maxspeed && <div><dt>Speed</dt><dd>{String(selected.maxspeed)} km/h</dd></div>}
             {selected.distance_km && <div><dt>Length</dt><dd>{(Number(selected.distance_km) * 1000).toFixed(0)} m</dd></div>}
           </dl>
           {selectedBikeAccess && <p className={`lts-access-summary ${selectedBikeAccess.kind === 'prohibited' ? 'lts-access-restricted' : ''}`}><span>Mapped bike access</span><strong>{selectedBikeAccess.label}</strong></p>}
@@ -1716,8 +1698,8 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
             {selected.trail_routing && selected.trail_routing !== 'normal' && <div><dt className="text-xs text-slate-500">Trail routing</dt><dd className="mt-0.5 capitalize">{String(selected.trail_routing)}</dd></div>}
             {propertyIsTrue(selected.is_bicycle_route) && <div><dt className="text-xs text-slate-500">Bicycle route</dt><dd className="mt-0.5">OSM relation member</dd></div>}
             {propertyIsTrue(selected.is_hiking_route) && <div><dt className="text-xs text-slate-500">Walking route</dt><dd className="mt-0.5">OSM hiking/foot relation member</dd></div>}
-            {selected.maxspeed && <div><dt className="text-xs text-slate-500">Speed used</dt><dd className="mt-0.5">{String(selected.maxspeed)} km/h{selected.speed_inferred ? ' (inferred)' : ''}</dd></div>}
-            {selected.lanes_each_direction && <div><dt className="text-xs text-slate-500">Lanes/direction</dt><dd className="mt-0.5">{String(selected.lanes_each_direction)}{selected.lanes_inferred ? ' (inferred)' : ''}</dd></div>}
+            {selected.maxspeed && <div><dt className="text-xs text-slate-500">Speed used</dt><dd className="mt-0.5">{String(selected.maxspeed)} km/h{propertyIsTrue(selected.speed_inferred) ? ' (inferred)' : ''}</dd></div>}
+            {selected.lanes_each_direction && <div><dt className="text-xs text-slate-500">Lanes/direction</dt><dd className="mt-0.5">{String(selected.lanes_each_direction)}{propertyIsTrue(selected.lanes_inferred) ? ' (inferred)' : ''}</dd></div>}
             {selected.bike_infra_forward && <div><dt className="text-xs text-slate-500">Forward facility</dt><dd className="mt-0.5">{String(selected.bike_infra_forward).replaceAll('_', ' ')}</dd></div>}
             {selected.lts_backward && <div><dt className="text-xs text-slate-500">Directional LTS</dt><dd className="mt-0.5">Forward {String(selected.lts_forward)} · Back {String(selected.lts_backward)}</dd></div>}
             {selected.distance_km && <div><dt className="text-xs text-slate-500">Segment length</dt><dd className="mt-0.5">{(Number(selected.distance_km) * 1000).toFixed(0)} m</dd></div>}
@@ -1750,7 +1732,14 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
           </div>
           <div className="lts-about-content">
               <section>
-                <h3 className="text-lg font-bold text-white">Traffic stress colours</h3>
+                <div className="guide-key-heading">
+                  <h3>Traffic stress colours</h3>
+                  <button type="button" onClick={event => {
+                    const target = event.currentTarget.closest('.lts-guide')?.querySelector<HTMLElement>('.map-symbols');
+                    target?.focus({ preventScroll: true });
+                    target?.scrollIntoView({ block: 'start' });
+                  }}>Map symbols ↓</button>
+                </div>
                 <p className="mt-2">
                   LTS means Level of Traffic Stress. Lower scores mean less interaction with motor traffic. Tap a road to see or rate it.
                 </p>
@@ -1764,6 +1753,7 @@ export default function LtsMap({workshopMode=false, contributionsEnabled}:{works
                 </div>
               </section>
 
+              {mapSymbols(true)}
               <p className="lts-guide-caution">Traffic stress does not establish legal access, surface quality or current conditions. Check signs and the conditions on your ride.</p>
               <details className="about-detail"><summary>Contribute local knowledge</summary>
                 <p>Select a road or crossing, expand “Rate or correct”, and sign in with your AusBUG account. Choose a rating and explain what you observed. Your display name and explanation are public; your email stays private.</p>

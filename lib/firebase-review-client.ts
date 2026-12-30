@@ -26,18 +26,22 @@ const app = getApps().some((candidate) => candidate.name === APP_NAME)
       appId: '1:601003510442:web:a91daf9016922656a89ed3',
     }, APP_NAME);
 
-// Keep Firebase's default storage order, but don't wait for the cross-origin
-// popup helper to load on mobile before restoring an account or offering email.
+// Let Firebase prepare its popup iframe up front on Safari and mobile.
+// Fetching it after a click can outlast Safari's user activation window.
 export const ausbugAuth = initializeAuth(app, {
+  ...(typeof window !== 'undefined' ? { popupRedirectResolver: browserPopupRedirectResolver } : {}),
   persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
 });
 export const reviewAuth = ausbugAuth;
 
 // A separate, memory-only client avoids waiting on the same stalled storage
 // operation. It uses the same Firebase project and never replaces saved sessions.
-export function getTabAuth() {
-  const tabApp = initializeApp(app.options, APP_NAME + '-tab');
-  const tabAuth = initializeAuth(tabApp, { persistence: inMemoryPersistence });
+export function getTabAuth(preparePopup = true) {
+  const tabApp = initializeApp(app.options, APP_NAME + (preparePopup ? '-tab' : '-email'));
+  const tabAuth = initializeAuth(tabApp, {
+    persistence: inMemoryPersistence,
+    ...(preparePopup ? { popupRedirectResolver: browserPopupRedirectResolver } : {}),
+  });
 
   // Firebase JS 12 still awaits IndexedDB for optional usage telemetry on
   // every request, even with in-memory auth. Omit that header on the isolated
@@ -55,4 +59,17 @@ export function getTabAuth() {
 
 export function signInWithAusbugPopup(provider: AuthProvider, auth: Auth = ausbugAuth) {
   return signInWithPopup(auth, provider, browserPopupRedirectResolver);
+}
+
+export function popupErrorMessage(code: string) {
+  switch (code) {
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the sign-in window. Try again now, or use email.';
+    case 'auth/web-storage-unsupported':
+      return 'Your browser couldn’t open sign-in storage. Try signing in with email.';
+    case 'auth/network-request-failed':
+      return 'The sign-in service didn’t respond. Check your connection or try email.';
+    case 'auth/unauthorized-domain':
+      return 'This site isn’t set up for provider sign-in. Try email.';
+  }
 }
